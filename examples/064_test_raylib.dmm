@@ -1,0 +1,56 @@
+import core.stdc.stdio;
+
+// Raylib color constants
+const int RAYWHITE = 0xFDFDFD;
+const int BLACK = 0x000000;
+const int BLUE = 0x0000FF;
+
+// Raylib dynamically undeclared functions
+// No headers needed - compiler handles implicit declarations
+
+int main(void) {
+    const int screenWidth = 800;
+    const int screenHeight = 450;
+
+    printf("=== Raylib Dynamic Undeclared Test ===\n");
+    printf("Initializing window: %dx%d\n", screenWidth, screenHeight);
+    
+    // Initialize window (returns void)
+    cast(void)InitWindow(screenWidth, screenHeight, cast(const char*)"TCCD Raylib Test");
+    
+    printf("Window initialized!\n");
+    printf("Press ESC in the window to close it\n");
+    
+    int frameCount = 0;
+    
+    // Main loop - run for 60 frames then exit
+    while (!cast(bool)WindowShouldClose() && frameCount < 60) {
+        cast(void)BeginDrawing();
+            cast(void)ClearBackground(RAYWHITE);
+            
+            // Draw some text
+            cast(void)DrawText(cast(const char*)"TCCD Dynamic Undeclared", 150, 100, 20, BLACK);
+            cast(void)DrawText(cast(const char*)"Raylib Test", 250, 140, 30, BLUE);
+            cast(void)DrawText(cast(const char*)"Frame: ", 50, 200, 16, BLACK);
+            
+            // Draw frame count as text
+            char[32] frameStr;
+            int n = frameCount;
+            int i = 0;
+            do {
+                frameStr[i++] = (n % 10) + '0';
+                n /= 10;
+            } while (n > 0);
+            frameStr[i] = '\0';
+            cast(void)DrawText(cast(const char*)frameStr, 130, 200, 16, BLACK);
+            
+        cast(void)EndDrawing();
+        frameCount++;
+    }
+    
+    printf("Closing window...\n");
+    cast(void)CloseWindow();
+    printf("Test completed successfully!\n");
+    
+    return 0;
+}

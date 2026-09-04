@@ -1,0 +1,77 @@
+/* Arena Allocator - D-style memory pool allocator */
+
+import core.stdc.stdlib;
+
+/* Arena allocator provides fast, contiguous memory allocation */
+/* All allocations from the same arena are contiguous */
+/* Resetting an arena frees all memory and resets the allocator */
+
+typedef struct {
+    void* ptr;
+    size_t size;
+    size_t used;
+    size_t capacity;
+} Arena;
+
+Arena arena_create(size_t initial_capacity) {
+    Arena a;
+    a.ptr = malloc(initial_capacity);
+    a.size = initial_capacity;
+    a.used = 0;
+    a.capacity = initial_capacity;
+    return a;
+}
+
+void* arena_alloc(Arena* arena, size_t size) {
+    /* Align to 16 bytes */
+    size_t aligned_size = (size + 15) & ~15;
+    
+    if (arena->used + aligned_size > arena->capacity) {
+        /* Grow arena by doubling */
+        size_t new_cap = arena->capacity * 2;
+        void* new_ptr = realloc(arena->ptr, new_cap);
+        if (!new_ptr) {
+            return null;
+        }
+        arena->ptr = new_ptr;
+        arena->capacity = new_cap;
+    }
+    
+    void* result = cast(char*)arena->ptr + arena->used;
+    arena->used += aligned_size;
+    return result;
+}
+
+void arena_reset(Arena* arena) {
+    arena->used = 0;
+}
+
+void arena_destroy(Arena* arena) {
+    free(arena->ptr);
+}
+
+/* Helper functions */
+
+void* arena_ptr(Arena* arena) {
+    return arena->ptr;
+}
+
+size_t arena_used(Arena* arena) {
+    return arena->used;
+}
+
+size_t arena_capacity(Arena* arena) {
+    return arena->capacity;
+}
+
+/* Allocate multiple objects of the same type */
+
+void* arena_alloc_array(Arena* arena, size_t count, size_t elem_size) {
+    return arena_alloc(arena, count * elem_size);
+}
+
+/* Allocate array of pointers */
+
+void** arena_alloc_ptr_array(Arena* arena, size_t count, size_t elem_size) {
+    return arena_alloc(arena, count * elem_size);
+}

@@ -1,0 +1,62 @@
+module test_d.t33_ternary_op;
+
+import core.stdc.stdio;
+
+struct condstruct {
+    int i;
+};
+
+static int getme(struct condstruct* s, int i)
+{
+    int i1 = (i != 0 ? cast(struct condstruct*)0 : s)->i;
+    int i2 = (i == 0 ? s : cast(struct condstruct*)0)->i;
+    int i3 = (i != 0 ? cast(struct condstruct*)0 : s)->i;
+    int i4 = (i == 0 ? s : cast(struct condstruct*)0)->i;
+    return i1 + i2 + i3 + i4;
+}
+
+int someglobal;
+
+void constantcond()
+{
+  if (((someglobal ? 0 : 0) ? 8 : 9))
+    printf("okay\n");
+}
+
+ushort tf_4_var_2 = 29886;
+const ushort tf_4_var_34 = 54077;
+const ushort tf_4_var_86 = 1129;
+long tf_4_var_98 = -4448775496354969734L;
+
+ushort[9] tf_4_array_8 = {52593, 34626, 28127, 8124, 11473, 14634, 8370, 31153, 31060};
+ushort[6] tf_4_array_2 = {7493, 64504, 22566, 54931, 44752, 18026};
+ushort[9] tf_4_array_3 = {22671, 46595, 24007, 22460, 12020, 19732, 46148, 3906, 26139};
+ushort[9] tf_4_array_7 = {24530, 26236, 61122, 9019, 26099, 31028, 1078, 27042, 36756};
+ushort[9] tf_4_array_4 = {32711, 2853, 55531, 52731, 6621, 38797, 23543, 64627, 55640};
+
+long tf_4_var_132 = -6396431410421938408L;
+
+static void tst_yarpgen()
+{
+    tf_4_var_132 = cast(long) (((cast(ulong) (((((cast(int) (tf_4_var_86)) && (cast(int) (tf_4_array_8 [0]))) ? ((cast(int) (tf_4_var_2)) || (cast(int) (8))) : ((cast(int) (tf_4_array_2 [0])) || (-4096)))) || (((cast(int) (tf_4_array_3 [6])) || (cast(int) (tf_4_var_34))) && ((cast(int) (tf_4_array_3 [7])) || (cast(int) (tf_4_var_98))))) % ((+(cast(int) (cast(ushort) (-6)))) && (((cast(int) (tf_4_array_7 [5])) & (cast(int) (tf_4_array_7 [1]))) | ((cast(int) (tf_4_array_4 [0])) & (cast(int) (tf_4_array_4 [0]))))))) <= (((cast(ulong) (cast(int) (cast(ushort) (((7192886880476152731ULL) * (7192886880476152731ULL)) * ((cast(ulong) (((-9223372036854775807L - 1L)) * (cast(long) (cast(int) (0))))))))))) * (((cast(ulong) (((-6) * (cast(int) (3))) * (-(cast(int) (4))))) * (((8ULL) * (4ULL)) * ((cast(ulong) ((cast(long) (-6)) * (-3L)))))))));
+    printf("%ld\n", tf_4_var_132);
+}
+
+int main()
+{
+   int Count;
+
+   for (Count = 0; Count < 10; Count++)
+   {
+      printf("%d\n", (Count < 5) ? (Count*Count) : (Count * 3));
+   }
+
+   struct condstruct cs = { 38 };
+   printf("%d\n", getme(&cs, 0));
+
+   constantcond();
+
+   tst_yarpgen();
+
+   return 0;
+}

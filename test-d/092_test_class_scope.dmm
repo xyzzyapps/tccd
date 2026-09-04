@@ -1,0 +1,29 @@
+/* class is struct sugar; out-of-line Class::method from tcco. */
+
+import core.stdc.stdio;
+
+class Point {
+    int x;
+    int y;
+    int sum();
+    void move_by(int dx, int dy);
+};
+
+int Point::sum() {
+    return this->x + this->y;
+}
+
+void Point::move_by(int dx, int dy) {
+    this->x += dx;
+    this->y += dy;
+}
+
+int main() {
+    Point p;
+    p.x = 1;
+    p.y = 2;
+    printf("sum=%d\n", p:sum());
+    p:move_by(3, 4);
+    printf("xy=%d %d\n", p.x, p.y);
+    return 0;
+}

@@ -1,0 +1,7 @@
+[DEBUG] entering process-data
+[DEBUG] leaving process-data
+Result with default: 200
+[DEBUG] entering process-data
+[DEBUG] leaving process-data
+Result without default: 100
+All DMM feature interaction tests passed successfully!

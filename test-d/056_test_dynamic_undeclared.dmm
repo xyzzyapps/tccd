@@ -1,0 +1,7 @@
+import core.stdc.stdio;
+
+int main() {
+    uint t = GetTickCount();
+    printf(cast(const char*)"Successfully loaded dynamic symbol! Tick is non-zero: %d\n", t > 0);
+    return 0;
+}

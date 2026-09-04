@@ -1,0 +1,21 @@
+import core.stdc.stdio;
+
+int add(int a, int b) {
+    return a + b;
+}
+
+int sub(int a, int b) {
+    return a - b;
+}
+
+int main() {
+    int fnptr(int, int) op;
+
+    op = &add;
+    printf(cast(const char*)"add: %d\n", op(10, 20));
+
+    op = &sub;
+    printf(cast(const char*)"sub: %d\n", op(30, 10));
+
+    return 0;
+}

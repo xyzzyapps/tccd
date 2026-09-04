@@ -1,0 +1,9 @@
+module core.stdc.stddef;
+
+alias size_t = unsigned long long;
+alias ptrdiff_t = long long;
+
+const void* NULL = cast(void*)0;
+
+// Note: In D BetterC, 'offsetof' is a built-in language property 
+// evaluated at compile-time on struct fields (e.g., MyStruct.field.offsetof).

@@ -1,0 +1,102 @@
+/* Test file 070: Variadic Functions */
+
+import core.stdc.stdio;
+import core.stdc.stdarg;
+
+void va_end(va_list ap) {}
+
+
+int get_next_int(va_list* ap) {
+    int val = *cast(int*)*ap;
+    *ap += 8;
+    return val;
+}
+
+int variadic_sum(int count, ...) {
+    va_list args;
+    __builtin_va_start(args, count);
+    int sum = 0;
+    for (int i = 0; i < count; i++) {
+        sum += get_next_int(&args);
+    }
+    va_end(args);
+    return sum;
+}
+
+int variadic_product(int count, ...) {
+    va_list args;
+    __builtin_va_start(args, count);
+    int product = 1;
+    for (int i = 0; i < count; i++) {
+        product *= get_next_int(&args);
+    }
+    va_end(args);
+    return product;
+}
+
+int variadic_min(int count, ...) {
+    va_list args;
+    __builtin_va_start(args, count);
+    int min = get_next_int(&args);
+    for (int i = 1; i < count; i++) {
+        int val = get_next_int(&args);
+        if (val < min) {
+            min = val;
+        }
+    }
+    va_end(args);
+    return min;
+}
+
+int variadic_max(int count, ...) {
+    va_list args;
+    __builtin_va_start(args, count);
+    int max = get_next_int(&args);
+    for (int i = 1; i < count; i++) {
+        int val = get_next_int(&args);
+        if (val > max) {
+            max = val;
+        }
+    }
+    va_end(args);
+    return max;
+}
+
+int test_variadic_sum() {
+    assert(variadic_sum(3, 1, 2, 3) == 6);
+    assert(variadic_sum(4, 10, 20, 30, 40) == 100);
+    assert(variadic_sum(0) == 0);
+    assert(variadic_sum(1, 42) == 42);
+    return 0;
+}
+
+int test_variadic_product() {
+    assert(variadic_product(3, 2, 3, 4) == 24);
+    assert(variadic_product(4, 2, 3, 4, 5) == 120);
+    assert(variadic_product(0) == 1);
+    assert(variadic_product(1, 7) == 7);
+    return 0;
+}
+
+int test_variadic_min() {
+    assert(variadic_min(3, 10, 5, 3, 8) == 3);
+    assert(variadic_min(4, 100, 50, 25, 10, 5) == 5);
+    assert(variadic_min(1, 42) == 42);
+    return 0;
+}
+
+int test_variadic_max() {
+    assert(variadic_max(3, 1, 5, 3, 8) == 8);
+    assert(variadic_max(4, 10, 20, 5, 30, 15) == 30);
+    assert(variadic_max(1, 42) == 42);
+    return 0;
+}
+
+int main() {
+    test_variadic_sum();
+    test_variadic_product();
+    test_variadic_min();
+    test_variadic_max();
+    printf("Test 070 passed: Variadic functions work correctly\n");
+    return 0;
+}

@@ -1,0 +1,42 @@
+/* Colon UFCS: foo:method(a, b) == foo.method(foo, a, b)
+   For a struct value whose first param is a pointer, &foo is passed. */
+
+import core.stdc.stdio;
+
+struct Stack {
+    int[8] data;
+    int count;
+    void fnptr(struct Stack *, int) push;
+    int fnptr(struct Stack *) pop;
+};
+
+void stack_push(struct Stack *s, int v) {
+    s->data[s->count] = v;
+    s->count = s->count + 1;
+}
+
+int stack_pop(struct Stack *s) {
+    s->count = s->count - 1;
+    return s->data[s->count];
+}
+
+void stack_init(struct Stack *s) {
+    s->count = 0;
+    s->push = &stack_push;
+    s->pop = &stack_pop;
+}
+
+int main() {
+    struct Stack s;
+    stack_init(&s);
+
+    s:push(10);
+    s:push(20);
+    printf("pop=%d\n", s:pop());
+    printf("pop=%d\n", s:pop());
+
+    struct Stack *p = &s;
+    p:push(30);
+    printf("via_ptr=%d\n", p:pop());
+    return 0;
+}

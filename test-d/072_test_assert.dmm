@@ -1,0 +1,36 @@
+/* Test file 072: Static Assert Keyword */
+
+import core.stdc.stdio;
+
+void test_basic_assert() {
+    static_assert(1 == 1);
+    static_assert(2 + 2 == 4);
+    static_assert(10 > 5);
+    static_assert(10 < 20);
+    printf("test_basic_assert passed\n");
+}
+
+void test_assert_with_message() {
+    static_assert(5 > 3, "5 is greater than 3");
+    printf("test_assert_with_message passed\n");
+}
+
+void test_assert_false() {
+    /* This will fail compile-time check if uncommented */
+    // static_assert(1 == 0);
+}
+
+void test_assert_expression() {
+    enum { x = 10, y = 20 };
+    static_assert(x + y == 30);
+    static_assert(x * 2 == 20);
+    printf("test_assert_expression passed\n");
+}
+
+int main() {
+    test_basic_assert();
+    test_assert_with_message();
+    test_assert_expression();
+    printf("Test 072 passed: Assert keyword works correctly\n");
+    return 0;
+}

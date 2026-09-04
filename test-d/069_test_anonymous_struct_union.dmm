@@ -1,0 +1,120 @@
+/* Test file 069: Anonymous Structs and Unions */
+
+import core.stdc.stdio;
+
+struct A {
+    struct { int x; };
+    int y;
+}
+
+struct B {
+    union { int x; float y; };
+    int z;
+}
+
+struct C {
+    struct {
+        int a;
+        int b;
+    };
+    int c;
+}
+
+struct D {
+    union {
+        float x;
+        double y;
+    };
+    int z;
+}
+
+struct E {
+    struct { int x; };
+    struct { int y; };
+    int z;
+    int w;
+}
+
+int test_anonymous_struct() {
+    /* Test anonymous struct in another struct */
+    struct A a;
+    a.x = 10;
+    a.y = 20;
+    assert(a.x == 10);
+    assert(a.y == 20);
+    
+    /* Test compound literal with anonymous struct */
+    struct F { int x; int y; };
+    struct F f = cast(struct F){10, 20};
+    assert(f.x == 10);
+    assert(f.y == 20);
+    
+    return 0;
+}
+
+int test_anonymous_union() {
+    /* Test anonymous union in another struct */
+    struct B b;
+    b.x = 42;
+    b.z = 100;
+    assert(b.x == 42);
+    assert(b.z == 100);
+    
+    b.x = 0;
+    b.y = 3.14f;
+    assert(b.y == 3.14f);
+    
+    return 0;
+}
+
+int test_nested_anonymous_struct() {
+    struct C c;
+    c.a = 100;
+    c.b = 200;
+    c.c = 300;
+    
+    assert(c.a == 100);
+    assert(c.b == 200);
+    assert(c.c == 300);
+    
+    return 0;
+}
+
+int test_nested_anonymous_union() {
+    struct D d;
+    d.x = 2.71f;
+    d.z = 500;
+    assert(d.x == 2.71f);
+    assert(d.z == 500);
+    
+    d.x = 0;
+    d.y = 1.414;
+    assert(d.y == 1.414);
+    
+    return 0;
+}
+
+int test_multiple_anonymous_structs() {
+    struct E e;
+    e.x = 1;
+    e.y = 2;
+    e.z = 3;
+    e.w = 4;
+    
+    assert(e.x == 1);
+    assert(e.y == 2);
+    assert(e.z == 3);
+    assert(e.w == 4);
+    
+    return 0;
+}
+
+int main() {
+    test_anonymous_struct();
+    test_anonymous_union();
+    test_nested_anonymous_struct();
+    test_nested_anonymous_union();
+    test_multiple_anonymous_structs();
+    printf("Test 069 passed: Anonymous structs and unions work correctly\n");
+    return 0;
+}

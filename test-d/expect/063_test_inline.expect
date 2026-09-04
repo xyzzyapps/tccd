@@ -1,0 +1,8 @@
+max(3, 7) = 7
+max(-1, -5) = -1
+abs_val(-42) = 42
+abs_val(42) = 42
+double_val(21) = 42
+double_val(double_val(5)) = 20
+sum: 30
+sum: 5

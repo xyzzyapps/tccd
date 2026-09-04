@@ -1,0 +1,28 @@
+--- test_simple ---
+body inside inner block
+defer 2 (inner block)
+body of outermost
+defer 1 (outermost)
+
+--- test_reverse_order ---
+body executing
+defer C
+defer B
+defer A
+
+--- test_return ---
+returning...
+defer return 3
+defer return 2
+defer return 1
+
+--- test_goto ---
+jumping...
+at cleanup label
+defer goto outermost
+
+--- test_break_continue ---
+loop i = 0
+continuing...
+loop i = 1
+breaking...

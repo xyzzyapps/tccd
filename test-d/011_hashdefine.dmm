@@ -1,0 +1,15 @@
+module test_d.t12_hashdefine;
+
+import core.stdc.stdio;
+
+const int FRED = 12;
+int BLOGGS(int x) { return 12 * x; }
+
+int main()
+{
+   printf("%d\n", FRED);
+   printf("%d, %d, %d\n", BLOGGS(1), BLOGGS(2), BLOGGS(3));
+
+   return 0;
+}
+

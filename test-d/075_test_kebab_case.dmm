@@ -1,0 +1,24 @@
+import core.stdc.stdio;
+
+int main() {
+    int a-b = 10;
+    int -foo = 20;
+    int a = 15;
+    int b = 5;
+    
+    // Verification of identifier mapping
+    if (a-b != 10) return 1;
+    if (-foo != 20) return 2;
+    
+    // Verification of math subtraction vs kebab-case
+    int res = a - b;
+    if (res != 10) return 3;
+    
+    // Verification of C decrement operator vs kebab-case
+    int a-val = 5;
+    --a-val;
+    if (a-val != 4) return 4;
+    
+    printf("All kebab-case tests passed successfully!\n");
+    return 0;
+}

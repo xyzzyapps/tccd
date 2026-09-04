@@ -1,0 +1,53 @@
+module test.matrix;
+
+import core.stdc.stdio;
+import core.stdc.math;
+
+int main() {
+    double[3][3] A = {
+        { 1.0, 2.0, 3.0 },
+        { 4.0, 5.0, 6.0 },
+        { 7.0, 8.0, 9.0 }
+    };
+    
+    double[3][3] B = {
+        { 9.0, 8.0, 7.0 },
+        { 6.0, 5.0, 4.0 },
+        { 3.0, 2.0, 1.0 }
+    };
+    
+    double[3][3] C;
+    
+    int i, j, k;
+    for (i = 0; i < 3; i++) {
+        for (j = 0; j < 3; j++) {
+            C[i][j] = 0.0;
+        }
+    }
+    
+    // Matrix Multiplication
+    for (i = 0; i < 3; i++) {
+        for (j = 0; j < 3; j++) {
+            for (k = 0; k < 3; k++) {
+                C[i][j] = C[i][j] + A[i][k] * B[k][j];
+            }
+        }
+    }
+    
+    printf("Matrix Multiplication Result (C = A * B):\n");
+    for (i = 0; i < 3; i++) {
+        printf("[ %f  %f  %f ]\n", C[i][0], C[i][1], C[i][2]);
+    }
+    
+    // Perform mathematical operations from core.stdc.math
+    double val1 = sqrt(C[0][0]);
+    double val2 = sin(C[1][1]);
+    double val3 = fabs(-42.123);
+    
+    printf("\nMath Verification:\n");
+    printf("sqrt(C[0][0]) = %f\n", val1);
+    printf("sin(C[1][1]) = %f\n", val2);
+    printf("fabs(-42.123) = %f\n", val3);
+    
+    return 0;
+}

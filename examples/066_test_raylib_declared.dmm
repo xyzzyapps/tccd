@@ -1,0 +1,67 @@
+import core.stdc.stdio;
+
+struct Color {
+    ubyte r;
+    ubyte g;
+    ubyte b;
+    ubyte a;
+}
+
+// Raylib color constants
+const Color RAYWHITE = cast(Color){245, 245, 245, 255};
+const Color BLACK = cast(Color){0, 0, 0, 255};
+const Color BLUE = cast(Color){0, 121, 241, 255};
+
+void InitWindow(int width, int height, const char* title);
+bool WindowShouldClose();
+void BeginDrawing();
+void ClearBackground(Color color);
+void DrawText(const char* text, int posX, int posY, int fontSize, Color color);
+void EndDrawing();
+void CloseWindow();
+
+int main(void) {
+    const int screenWidth = 800;
+    const int screenHeight = 450;
+
+    printf("=== Raylib Explicitly Declared Test ===\n");
+    printf("Initializing window: %dx%d\n", screenWidth, screenHeight);
+    
+    InitWindow(screenWidth, screenHeight, cast(const char*)"TCCD Raylib Declared Test");
+    
+    printf("Window initialized!\n");
+    printf("Press ESC in the window to close it\n");
+    
+    int frameCount = 0;
+    
+    // Main loop - run for 60 frames then exit
+    while (!WindowShouldClose() && frameCount < 60) {
+        BeginDrawing();
+            ClearBackground(RAYWHITE);
+            
+            // Draw some text
+            DrawText(cast(const char*)"TCCD Explicitly Declared", 150, 100, 20, BLACK);
+            DrawText(cast(const char*)"Raylib Test", 250, 140, 30, BLUE);
+            DrawText(cast(const char*)"Frame: ", 50, 200, 16, BLACK);
+            
+            // Draw frame count as text
+            char[32] frameStr;
+            int n = frameCount;
+            int i = 0;
+            do {
+                frameStr[i++] = (n % 10) + '0';
+                n /= 10;
+            } while (n > 0);
+            frameStr[i] = '\0';
+            DrawText(cast(const char*)frameStr, 130, 200, 16, BLACK);
+            
+        EndDrawing();
+        frameCount++;
+    }
+    
+    printf("Closing window...\n");
+    CloseWindow();
+    printf("Test completed successfully!\n");
+    
+    return 0;
+}

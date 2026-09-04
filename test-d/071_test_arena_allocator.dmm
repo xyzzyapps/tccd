@@ -1,0 +1,141 @@
+/* Test file 071: Arena Allocator */
+
+import core.stdc.stdio;
+import core.dmm.arena;
+
+void test_basic_lifecycle() {
+    Arena a = arena_create(1024);
+    
+    /* Test create */
+    assert(arena_capacity(&a) == 1024);
+    assert(arena_used(&a) == 0);
+    
+    /* Test allocate */
+    void* ptr1 = arena_alloc(&a, 100);
+    void* ptr2 = arena_alloc(&a, 200);
+    
+    assert(ptr1 != null);
+    assert(ptr2 != null);
+    
+    /* Verify contiguity */
+    assert((byte*)ptr2 - (byte*)ptr1 == 100);
+    
+    /* Test reset */
+    arena_reset(&a);
+    assert(arena_used(&a) == 0);
+    
+    /* Test destroy */
+    arena_destroy(&a);
+    printf("test_basic_lifecycle passed\n");
+}
+
+void test_alignment() {
+    Arena a = arena_create(4096);
+    
+    /* Allocate various sizes and verify 16-byte alignment */
+    void* ptr = arena_alloc(&a, 1);
+    assert(((byte*)ptr % 16) == 0);
+    
+    ptr = arena_alloc(&a, 3);
+    assert(((byte*)ptr % 16) == 0);
+    
+    ptr = arena_alloc(&a, 17);
+    assert(((byte*)ptr % 16) == 0);
+    
+    ptr = arena_alloc(&a, 1000);
+    assert(((byte*)ptr % 16) == 0);
+    
+    arena_destroy(&a);
+    printf("test_alignment passed\n");
+}
+
+void test_growth() {
+    /* Small initial capacity to test growth */
+    Arena a = arena_create(64);
+    
+    /* Allocate enough to force growth */
+    void* ptr1 = arena_alloc(&a, 64);
+    void* ptr2 = arena_alloc(&a, 64);
+    
+    assert(ptr1 != null);
+    assert(ptr2 != null);
+    
+    /* Verify arena grew (capacity should be at least 128) */
+    assert(arena_capacity(&a) >= 128);
+    
+    arena_destroy(&a);
+    printf("test_growth passed\n");
+}
+
+void test_array_allocation() {
+    Arena a = arena_create(4096);
+    
+    /* Allocate array of integers */
+    int* arr = arena_alloc_array(&a, 100, sizeof(int));
+    assert(arr != null);
+    
+    /* Fill array */
+    for (int i = 0; i < 100; i++) {
+        arr[i] = i * 2;
+    }
+    
+    /* Verify */
+    assert(arr[0] == 0);
+    assert(arr[50] == 100);
+    assert(arr[99] == 198);
+    
+    arena_destroy(&a);
+    printf("test_array_allocation passed\n");
+}
+
+void test_multiple_allocations() {
+    Arena a = arena_create(2048);
+    
+    /* Multiple allocations */
+    void*[10] ptrs;
+    for (int i = 0; i < 10; i++) {
+        ptrs[i] = arena_alloc(&a, 256);
+        assert(ptrs[i] != null);
+    }
+    
+    /* Verify all pointers are contiguous */
+    for (int i = 0; i < 9; i++) {
+        assert((byte*)ptrs[i+1] - (byte*)ptrs[i] == 256);
+    }
+    
+    arena_destroy(&a);
+    printf("test_multiple_allocations passed\n");
+}
+
+void test_reset_reuse() {
+    Arena a = arena_create(1024);
+    
+    /* Allocate some memory */
+    void* ptr1 = arena_alloc(&a, 512);
+    void* ptr2 = arena_alloc(&a, 512);
+    
+    /* Reset arena */
+    arena_reset(&a);
+    
+    /* New allocations should reuse the same space */
+    void* ptr3 = arena_alloc(&a, 512);
+    void* ptr4 = arena_alloc(&a, 512);
+    
+    /* ptr3 should be at the same location as ptr1 */
+    assert(ptr3 == ptr1);
+    assert(ptr4 == ptr2);
+    
+    arena_destroy(&a);
+    printf("test_reset_reuse passed\n");
+}
+
+int main() {
+    test_basic_lifecycle();
+    test_alignment();
+    test_growth();
+    test_array_allocation();
+    test_multiple_allocations();
+    test_reset_reuse();
+    printf("Test 071 passed: Arena allocator works correctly\n");
+    return 0;
+}

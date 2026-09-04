@@ -1,0 +1,8 @@
+module test.ex5;
+
+import core.stdc.stdio;
+
+int main() {
+    printf("Hello World from BetterC ex5!\n");
+    return 0;
+}

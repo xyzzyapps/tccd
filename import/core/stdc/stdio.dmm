@@ -1,0 +1,28 @@
+module core.stdc.stdio;
+
+alias size_t = unsigned long long;
+
+alias FILE = void;
+
+const int EOF = -1;
+
+
+alias uint = unsigned int;
+alias ulong = unsigned long;
+alias ushort = unsigned short;
+alias ubyte = unsigned char;
+
+int fprintf(FILE* stream, const char* format, ...);
+int fflush(FILE* stream);
+int printf(const char* format, ...);
+int sprintf(char* str, const char* format, ...);
+int snprintf(char* str, size_t size, const char* format, ...);
+int puts(const char* s);
+
+FILE* fopen(const char* filename, const char* mode);
+int fclose(FILE* stream);
+size_t fwrite(const void* ptr, size_t size, size_t count, FILE* stream);
+size_t fread(void* ptr, size_t size, size_t count, FILE* stream);
+int fgetc(FILE* stream);
+int getc(FILE* stream);
+char* fgets(char* str, int num, FILE* stream);

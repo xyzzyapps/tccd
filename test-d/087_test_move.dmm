@@ -1,0 +1,32 @@
+/* Linear move ownership: move T* and explicit move operator. */
+
+import core.stdc.stdio;
+import core.stdc.stdlib;
+
+void consume(move int* p) {
+    printf("consumed=%d\n", *p);
+    free(p);
+}
+
+int main() {
+    move int* p = cast(move int*)malloc(sizeof(int));
+    *p = 42;
+
+    /* Explicit move zeros the source */
+    move int* q = move p;
+    printf("q=%d p_is_null=%d\n", *q, p == null);
+
+    /* Transfer into callee */
+    consume(move q);
+    printf("q_after=%d\n", q == null);
+
+    /* Fresh allocation for assign-transfer */
+    move int* a = cast(move int*)malloc(sizeof(int));
+    *a = 7;
+    move int* b = null;
+    b = a; /* move-qualified assign transfers */
+    printf("b=%d a_is_null=%d\n", *b, a == null);
+    free(b);
+
+    return 0;
+}

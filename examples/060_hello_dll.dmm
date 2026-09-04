@@ -1,0 +1,17 @@
+module test.hello_dll;
+
+import core.sys.windows.windows;
+
+extern void hello_func();
+__declspec(dllimport) extern const char* hello_data;
+
+int WinMain(
+    HINSTANCE hInstance,
+    HINSTANCE hPrevInstance,
+    LPSTR     lpCmdLine,
+    int       nCmdShow)
+{
+    hello_data = "Hello World from BetterC DLL!";
+    hello_func();
+    return 0;
+}

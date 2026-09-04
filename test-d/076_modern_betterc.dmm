@@ -1,0 +1,43 @@
+import core.stdc.stdio;
+
+enum Color {
+    Red,
+    Green,
+    Blue
+}
+
+int square(int x) => x * x;
+int doubleVal(int x) => x + x;
+
+void test_enum_exhaustiveness(enum Color c) {
+    switch(c) {
+        case Red:
+            printf("Red\n");
+            break;
+        case Green:
+            printf("Green\n");
+            break;
+        // Blue is missing on purpose to test switch exhaustiveness warning
+    }
+}
+
+void test_borrow_checker() {
+    int val = 42;
+    int* p1 = &val;
+    int* p2 = &val; // Multiple read-only references are allowed
+    
+    printf("p1: %d, p2: %d\n", *p1, *p2);
+    
+    int val2 = 100;
+    shared int* m1 = &val2; // Mutable reference (shared pointer)
+    shared int* m2 = &val2; // Multiple mutable references should trigger a warning
+}
+
+int main() {
+    printf("Square of 5: %d\n", square(5));
+    printf("Double of 10: %d\n", doubleVal(10));
+    test_enum_exhaustiveness(Red);
+    test_borrow_checker();
+    printf("All modern BetterC features verified successfully!\n");
+    return 0;
+}

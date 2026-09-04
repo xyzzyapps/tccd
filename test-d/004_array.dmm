@@ -1,0 +1,22 @@
+module test_d.t05_array;
+
+import core.stdc.stdio;
+
+int main() 
+{
+   int Count;
+   int[10] Array;
+
+   for (Count = 1; Count <= 10; Count++)
+   {
+      Array[Count-1] = Count * Count;
+   }
+
+   for (Count = 0; Count < 10; Count++)
+   {
+      printf("%d\n", Array[Count]);
+   }
+
+   return 0;
+}
+

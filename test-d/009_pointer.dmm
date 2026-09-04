@@ -1,0 +1,43 @@
+module test_d.t10_pointer;
+
+import core.stdc.stdio;
+
+struct ziggy
+{
+   int a;
+   int b;
+   int c;
+} zig;
+
+struct ziggy dust;
+
+int main()
+{
+   int a;
+   int *b;
+   int c;
+
+   a = 42;
+   b = &a;
+   printf("a = %d\n", *b);
+
+   dust.a = 12;
+   dust.b = 34;
+   dust.c = 56;
+
+   printf("dust.a = %d\n", dust.a);
+   printf("dust.b = %d\n", dust.b);
+   printf("dust.c = %d\n", dust.c);
+
+   struct ziggy *star = &dust;
+
+   printf("star->a = %d\n", star->a);
+   printf("star->b = %d\n", star->b);
+   printf("star->c = %d\n", star->c);
+
+   b = &(dust.b);
+   printf("dust.b = %d\n", *b);
+
+   return 0;
+}
+

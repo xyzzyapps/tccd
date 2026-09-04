@@ -1,0 +1,9 @@
+int printf(const char *format, ...);
+
+int main() {
+    double d = 3.14;
+    int i = cast(int) d;
+    
+    printf("Cast successful! d = %f, i = %d\n", d, i);
+    return 0;
+}

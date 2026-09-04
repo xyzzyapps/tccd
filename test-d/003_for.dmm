@@ -1,0 +1,16 @@
+module test_d.t04_for;
+
+import core.stdc.stdio;
+
+int main() 
+{
+   int Count;
+
+   for (Count = 1; Count <= 10; Count++)
+   {
+      printf("%d\n", Count);
+   }
+
+   return 0;
+}
+

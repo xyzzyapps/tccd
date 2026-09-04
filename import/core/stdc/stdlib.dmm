@@ -1,0 +1,12 @@
+module core.stdc.stdlib;
+
+alias size_t = unsigned long long;
+
+int atoi(const char* nptr);
+void exit(int status);
+void* malloc(size_t size);
+void* realloc(void* ptr, size_t size);
+void free(void* ptr);
+void abort();
+char* getenv(const char* name);
+

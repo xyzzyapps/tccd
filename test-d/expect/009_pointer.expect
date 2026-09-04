@@ -1,0 +1,8 @@
+a = 42
+dust.a = 12
+dust.b = 34
+dust.c = 56
+star->a = 12
+star->b = 34
+star->c = 56
+dust.b = 34

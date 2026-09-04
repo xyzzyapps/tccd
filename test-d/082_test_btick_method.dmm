@@ -1,0 +1,27 @@
+/* Test file 082: Dot method dispatch a.method(args) */
+
+module test.method_dot;
+
+import core.stdc.stdio;
+
+struct Adder {
+    int total;
+    Adder opAdd(Adder other) {
+        Adder res;
+        res.total = this->total + other.total;
+        return res;
+    }
+};
+
+void test() {
+    Adder a;
+    a.total = 5;
+    Adder b;
+    b.total = 10;
+    Adder c = a.opAdd(b);
+    printf("c.total: %d\n", c.total);
+}
+int main() {
+    test();
+    return 0;
+}

@@ -1,0 +1,57 @@
+import core.stdc.stdio;
+
+enum Choice {
+    First = 10,
+    Second = 20,
+    Third = 30
+}
+
+struct Point {
+    int x;
+    int y;
+}
+
+struct Node {
+    Point pt;
+    Choice ch;
+    const char* name;
+}
+
+int main() {
+    int a = 5;
+    enum Choice c = Second;
+    Point p = { 1, 2 };
+    
+    Node n = { {1, 2}, Second, "dmm" };
+
+    int[3] arr = { 100, 200, 300 };
+
+    // simple variable line tracing
+    a;
+
+    // if-else tracing
+    if (a > 3) {
+        printf("a is > 3\n");
+    } else {
+        printf("a is <= 3\n");
+    }
+
+    // loop tracing
+    int i = 0;
+    while (i < 2) {
+        i = i + 1;
+    }
+
+    // for-loop tracing
+    for (int k = 0; k < 1; k = k + 1) {
+        a = a + k;
+    }
+
+    // goto tracing
+    goto my_label;
+    a = 10; // skipped
+my_label:
+    printf("done\n");
+
+    return 0;
+}

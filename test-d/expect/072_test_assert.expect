@@ -1,0 +1,4 @@
+test_basic_assert passed
+test_assert_with_message passed
+test_assert_expression passed
+Test 072 passed: Assert keyword works correctly

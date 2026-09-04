@@ -1,0 +1,28 @@
+import core.stdc.stdio;
+import core.stdc.stdlib;
+
+/* Declare the DMM leak detector wrappers (provided by -check-leaks) */
+extern void *dmm_malloc(int size);
+extern void *dmm_calloc(int n, int size);
+extern void *dmm_realloc(void *ptr, int size);
+extern void dmm_free(void *ptr);
+
+int main() {
+    /* Allocation that gets freed properly */
+    void *p1 = dmm_malloc(100);
+    dmm_free(p1);
+
+    /* Allocation that gets freed properly via realloc pattern */
+    void *p2 = dmm_malloc(50);
+    p2 = dmm_realloc(p2, 200);
+    dmm_free(p2);
+
+    /* Intentional leak: never freed */
+    void *p3 = dmm_malloc(64);
+
+    /* Another intentional leak */
+    void *p4 = dmm_calloc(10, 8);
+
+    printf("done\n");
+    return 0;
+}

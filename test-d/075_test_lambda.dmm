@@ -1,0 +1,41 @@
+/* Typed lambdas: stateless → fnptr; capturing → nested-style env inject.
+   Parameters must be typed. Return type defaults to int for => bodies. */
+
+import core.stdc.stdio;
+
+struct Point {
+    int x;
+};
+
+int main() {
+    /* Stateless */
+    auto f = lambda (int x) => x * 2;
+    auto g = lambda (int x, int y) => x + y;
+    auto i = lambda (int a, int b, int c) => a + b * c;
+
+    assert(f(2) == 4);
+    assert(g(2, 3) == 5);
+    assert(i(1, 2, 3) == 7);
+
+    /* Capture outer locals (same env rules as nested functions) */
+    int outer = 10;
+    auto k = lambda (int y) => outer + y;
+    assert(k(5) == 15);
+
+    Point p;
+    p.x = 10;
+    auto m = lambda (int y) => p.x + y;
+    assert(m(5) == 15);
+
+    /* Block body */
+    auto n = lambda (int x) {
+        return x + 1;
+    };
+    assert(n(41) == 42);
+
+    /* Nested lambda call (stateless) */
+    assert(f(g(1, 1)) == 4);
+
+    printf("lambda tests passed\n");
+    return 0;
+}

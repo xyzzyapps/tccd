@@ -1,0 +1,158 @@
+import core.stdc.stdio;
+
+struct Color {
+    ubyte r;
+    ubyte g;
+    ubyte b;
+    ubyte a;
+}
+
+struct Vector2 {
+    float x;
+    float y;
+}
+
+struct Shader {
+    uint id;
+    int* locs;
+}
+
+struct AudioStream {
+    void* buffer;
+    void* processor;
+    uint sampleRate;
+    uint sampleSize;
+    uint channels;
+}
+
+struct Sound {
+    AudioStream stream;
+    uint frameCount;
+}
+
+const Color BLACK = cast(Color){0, 0, 0, 255};
+const Color RAYWHITE = cast(Color){245, 245, 245, 255};
+
+enum {
+    SHADER_UNIFORM_FLOAT = 0,
+    SHADER_UNIFORM_VEC2 = 1
+};
+
+void InitWindow(int width, int height, const char* title);
+bool WindowShouldClose();
+void BeginDrawing();
+void EndDrawing();
+void CloseWindow();
+void ClearBackground(Color color);
+void DrawRectangle(int posX, int posY, int width, int height, Color color);
+void DrawText(const char* text, int posX, int posY, int fontSize, Color color);
+
+Shader LoadShader(const char* vsFileName, const char* fsFileName);
+void UnloadShader(Shader shader);
+void BeginShaderMode(Shader shader);
+void EndShaderMode();
+int GetShaderLocation(Shader shader, const char* uniformName);
+void SetShaderValue(Shader shader, int locIndex, const void* value, int uniformType);
+
+void InitAudioDevice();
+void CloseAudioDevice();
+Sound LoadSound(const char* fileName);
+void UnloadSound(Sound sound);
+void PlaySound(Sound sound);
+bool IsSoundPlaying(Sound sound);
+
+double GetTime();
+float sinf(float x);
+
+int main(void) {
+    const int screenWidth = 800;
+    const int screenHeight = 450;
+
+    printf("=== Raylib Shader & Audio Test ===\n");
+    
+    printf("Initializing Window...\n");
+    InitWindow(screenWidth, screenHeight, cast(const char*)"TCCD Shader & Audio Visualizer Test");
+    printf("Window Initialized!\n");
+    
+    printf("Initializing Audio Device...\n");
+    InitAudioDevice();
+    printf("Audio Device Initialized!\n");
+    
+    printf("Loading Sound effect...\n");
+    Sound sound = LoadSound(cast(const char*)"examples/resources/target.ogg");
+    printf("Sound Loaded successfully!\n");
+    
+    printf("Loading Fragment Shader...\n");
+    Shader shader = LoadShader(cast(const char*)0, cast(const char*)"examples/resources/visualizer.fs");
+    printf("Shader Loaded successfully!\n");
+    
+    // Get uniform locations
+    int timeLoc = GetShaderLocation(shader, cast(const char*)"time");
+    int resLoc = GetShaderLocation(shader, cast(const char*)"resolution");
+    int freqLoc = GetShaderLocation(shader, cast(const char*)"audioFreq");
+    
+    printf("Shader uniform locations: time=%d, resolution=%d, audioFreq=%d\n", timeLoc, resLoc, freqLoc);
+    
+    // Start playing sound
+    PlaySound(sound);
+    
+    int frameCount = 0;
+    const int totalFrames = 180000; // 3 seconds at 60 FPS
+    
+    printf("Entering main loop for %d frames...\n", totalFrames);
+    while (!WindowShouldClose() && frameCount < totalFrames) {
+        // Auto-loop sound if it stops playing
+        if (!IsSoundPlaying(sound)) {
+            PlaySound(sound);
+        }
+        
+        float timeVal = cast(float)GetTime();
+        
+        // Calculate audio frequency modulation
+        float freqVal = 0.0f;
+        if (IsSoundPlaying(sound)) {
+            freqVal = (sinf(timeVal * 15.0f) + 1.0f) * 0.5f;
+        }
+        
+        // Update shader uniforms
+        SetShaderValue(shader, timeLoc, cast(const void*)&timeVal, SHADER_UNIFORM_FLOAT);
+        
+        Vector2 resVal = cast(Vector2){ cast(float)screenWidth, cast(float)screenHeight };
+        SetShaderValue(shader, resLoc, cast(const void*)&resVal, SHADER_UNIFORM_VEC2);
+        
+        SetShaderValue(shader, freqLoc, cast(const void*)&freqVal, SHADER_UNIFORM_FLOAT);
+        
+        BeginDrawing();
+            ClearBackground(BLACK);
+            
+            // Draw background using shader
+            BeginShaderMode(shader);
+                DrawRectangle(0, 0, screenWidth, screenHeight, BLACK);
+            EndShaderMode();
+            
+            // Render text HUD overlays
+            DrawText(cast(const char*)"TCCD Audio & Shader Test", 20, 20, 20, RAYWHITE);
+            DrawText(cast(const char*)"Pulsing Cyan-Magenta Plasma SDF Core", 20, 50, 16, RAYWHITE);
+            
+            // Rhythmic pulse visual indicator in console
+            if (frameCount % 30 == 0) {
+                printf("Visualizer Rhythmic Pulse: frame=%d, time=%.2fs, glow=%.2f\n", frameCount, timeVal, freqVal);
+            }
+            
+        EndDrawing();
+        frameCount++;
+    }
+    
+    printf("Unloading assets...\n");
+    UnloadShader(shader);
+    UnloadSound(sound);
+    
+    printf("Closing audio device...\n");
+    CloseAudioDevice();
+    
+    printf("Closing window...\n");
+    CloseWindow();
+    
+    printf("Test finished successfully!\n");
+    return 0;
+}

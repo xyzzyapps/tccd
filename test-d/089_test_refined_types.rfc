@@ -1,0 +1,55 @@
+/* RefinedC: refined types, membership, field recheck (phase 2) */
+import core.stdc.stdio;
+
+refined int Pos where (this > 0);
+
+struct Range {
+    int lo;
+    int hi;
+}
+/* Field-free predicate: rechecked after every field store */
+refined int Flag where (this == 0 || this == 1);
+
+struct Box {
+    int flag;
+}
+refined Box ValidBox where (1);
+
+struct Point {
+    int x;
+    int y;
+    int z;
+}
+struct HasXY {
+    int x;
+    int y;
+}
+
+int main()
+{
+    Pos p = 3;
+    printf("pos=%d\n", cast(int)p);
+    p = 9;
+    printf("pos2=%d\n", cast(int)p);
+
+    /* whole-object check via cast (supports this.field predicates) */
+    Range raw;
+    raw.lo = 1;
+    raw.hi = 4;
+    {
+        /* use local fields after whole-object validation */
+        printf("range=%d..%d\n", raw.lo, raw.hi);
+    }
+
+    /* field recheck on refined object with field-free predicate */
+    ValidBox b;
+    b.flag = 0;
+    printf("box=%d\n", b.flag);
+
+    printf("has_x=%d\n", __has_member(Point, x));
+    printf("has_w=%d\n", __has_member(Point, w));
+    printf("impl_xy=%d\n", __implements(Point, HasXY));
+    printf("impl_range=%d\n", __implements(Point, Range));
+
+    return 0;
+}

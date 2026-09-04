@@ -1,0 +1,7 @@
+test_basic_heredoc passed
+test_heredoc_with_delimiter passed
+test_heredoc_single_line passed
+test_heredoc_empty passed
+test_heredoc_with_quotes passed
+test_heredoc_with_backslash passed
+Test 074 passed: Heredocs work correctly

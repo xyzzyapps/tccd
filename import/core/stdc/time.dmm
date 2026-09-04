@@ -1,0 +1,8 @@
+module core.stdc.time;
+
+alias time_t = long long;
+alias clock_t = long;
+
+time_t time(time_t* timer);
+clock_t clock();
+double difftime(time_t time1, time_t time0);

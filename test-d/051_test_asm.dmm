@@ -1,0 +1,22 @@
+module test_asm;
+
+import core.stdc.stdio;
+
+int asm_add(int a, int b) {
+    int result = 0;
+    // Standard GCC/TCC inline assembly syntax
+    __asm__("add %2, %0" : "=r"(result) : "0"(a), "r"(b));
+    return result;
+}
+
+int main() {
+    int sum = asm_add(20, 22);
+    printf("20 + 22 via Inline Assembly = %d\n", sum);
+    if (sum == 42) {
+        printf("Success: Inline assembly verified and functioning perfectly!\n");
+        return 0;
+    } else {
+        printf("Error: Inline assembly returned incorrect value!\n");
+        return 1;
+    }
+}

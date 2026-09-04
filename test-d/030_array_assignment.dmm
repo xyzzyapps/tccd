@@ -1,0 +1,23 @@
+module test_d.t34_array_assignment;
+
+import core.stdc.stdio;
+
+int main()
+{
+   int[4] a;
+
+   a[0] = 12;
+   a[1] = 23;
+   a[2] = 34;
+   a[3] = 45;
+
+   printf("%d %d %d %d\n", a[0], a[1], a[2], a[3]);
+
+   int[4] b;
+
+   for (int i = 0; i < 4; i++) b[i] = a[i];
+
+   printf("%d %d %d %d\n", b[0], b[1], b[2], b[3]);
+
+   return 0;
+}

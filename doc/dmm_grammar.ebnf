@@ -1,0 +1,303 @@
+(* ========================================================================= *)
+(* EBNF Grammar Definition for DMM (BetterC Dialect of D)                    *)
+(* For Syntax Highlighters and LSP Support                                   *)
+(* ========================================================================= *)
+
+program
+    = [ module_decl ] { import_decl } { top_level_decl } ;
+
+(* --- Lexical Elements & Identifiers --- *)
+
+letter
+    = "a" | "b" | ... | "z" | "A" | "B" | ... | "Z" | "_" ;
+
+digit
+    = "0" | "1" | ... | "9" ;
+
+(* Kebab-case identifiers supporting hyphens in DMM *)
+identifier
+    = letter { letter | digit | "-" }
+    | "-" letter { letter | digit | "-" } ;
+
+integer_literal
+    = digit { digit } ;
+
+float_literal
+    = digit { digit } "." digit { digit } ;
+
+string_literal
+    = double_quoted_string
+    | raw_string_literal
+    | heredoc_literal ;
+
+double_quoted_string
+    = '"' { character_escape | character } '"' ;
+
+raw_string_literal
+    = "r" '"' { character } '"' ;
+
+heredoc_literal
+    = "q" "{" { character } "}"
+    | "q" '"' { character } '"'
+    | "q" "|" { character } "|" ;
+
+boolean_literal
+    = "true" | "false" ;
+
+null_literal
+    = "null" ;
+
+(* --- Module and Imports --- *)
+
+module_decl
+    = "module" module_name ";" ;
+
+module_name
+    = identifier { "." identifier } ;
+
+import_decl
+    = "import" module_name ";" ;
+
+(* --- Types & Declarations --- *)
+
+type
+    = [ "move" | "shared" | "atomic" | "const" ] basic_type { type_suffix } ;
+
+basic_type
+    = "void" | "bool" | "char" | "int" | "double" | "float" | "long" | "short"
+    | "pointer" | "string" | "fnptr" | struct_type | enum_type | user_type ;
+
+struct_type
+    = "struct" identifier ;
+
+enum_type
+    = "enum" identifier ;
+
+user_type
+    = identifier ;
+
+type_suffix
+    = "*"                (* Pointer type *)
+    | "?"                (* Nullable type suffix *)
+    | "[" [ integer_literal ] "]" (* Static array or dynamic slice layout *)
+    | "(" type_list ")"  (* Function pointer signature *) ;
+
+type_list
+    = type { "," type } ;
+
+variable_decl
+    = [ "auto" | "export" | "static" | "move" ] type identifier [ "=" expression ] ";"
+    | nested_function_decl ;
+
+(* Nested functions may appear in local scopes as well *)
+nested_function_decl
+    = type identifier "(" parameter_list ")" ( function_body | shorthand_body ) ;
+
+(* --- Functions & Methods --- *)
+
+top_level_decl
+    = variable_decl
+    | struct_decl
+    | enum_decl
+    | function_decl
+    | out_of_line_method
+    | asmalias_decl ;
+
+asmalias_decl
+    = "asmalias" identifier "=" identifier ";" ;
+
+function_decl
+    = [ "export" | "static" ] type identifier "(" parameter_list ")" 
+      ( function_body | shorthand_body ) ;
+
+parameter_list
+    = [ parameter { "," parameter } ] ;
+
+parameter
+    = type identifier ;
+
+function_body
+    = block_statement ;
+
+shorthand_body
+    = "=>" expression ";" ;
+
+(* --- Struct and Enum Structures --- *)
+
+struct_decl
+    = ( "struct" | "class" ) identifier "{" { struct_member } "}" [ ";" ] ;
+
+out_of_line_method
+    = type identifier "::" identifier "(" parameter_list ")" function_body ;
+
+struct_member
+    = variable_decl
+    | function_decl ;
+
+enum_decl
+    = "enum" identifier [ ":" type ] "{" enum_member_list "}" [ ";" ] ;
+
+enum_member_list
+    = enum_member { "," enum_member } [ "," ] ;
+
+enum_member
+    = identifier [ "=" expression ] ;
+
+(* --- Statements --- *)
+
+statement
+    = variable_decl
+    | nested_function_decl
+    | assignment_statement
+    | if_statement
+    | for_statement
+    | while_statement
+    | do_while_statement
+    | switch_statement
+    | return_statement
+    | break_statement
+    | continue_statement
+    | defer_statement
+    | assert_statement
+    | block_statement
+    | expression_statement ;
+
+block_statement
+    = "{" { statement } "}" ;
+
+assignment_statement
+    = expression "=" expression ";" ;
+
+expression_statement
+    = expression ";" ;
+
+if_statement
+    = "if" "(" expression ")" statement [ "else" statement ] ;
+
+for_statement
+    = "for" "(" [ statement ] [ expression ] ";" [ expression ] ")" statement ;
+
+while_statement
+    = "while" "(" expression ")" statement ;
+
+do_while_statement
+    = "do" statement "while" "(" expression ")" ";" ;
+
+switch_statement
+    = "switch" "(" expression ")" "{" { switch_case } "}" ;
+
+switch_case
+    = ( "case" expression | "default" ) ":" { statement } ;
+
+return_statement
+    = "return" [ expression ] ";" ;
+
+break_statement
+    = "break" ";" ;
+
+continue_statement
+    = "continue" ";" ;
+
+(* D-style scope guard statement in DMM *)
+defer_statement
+    = "defer" statement ;
+
+(* Native BetterC assertions in DMM *)
+assert_statement
+    = "assert" "(" expression [ "," string_literal ] ")" ";" ;
+
+(* --- Expressions --- *)
+
+expression
+    = assignment_expression ;
+
+assignment_expression
+    = logical_or_expression [ assignment_op assignment_expression ] ;
+
+assignment_op
+    = "=" | "+=" | "-=" | "*=" | "/=" | "%=" ;
+
+logical_or_expression
+    = logical_and_expression { "||" logical_and_expression } ;
+
+logical_and_expression
+    = equality_expression { "&&" equality_expression } ;
+
+equality_expression
+    = relational_expression { equality_op relational_expression } ;
+
+equality_op
+    = "==" | "!=" ;
+
+relational_expression
+    = shift_expression { relational_op shift_expression } ;
+
+relational_op
+    = "<" | ">" | "<=" | ">=" ;
+
+shift_expression
+    = additive_expression { shift_op additive_expression } ;
+
+shift_op
+    = "<<" | ">>" ;
+
+additive_expression
+    = multiplicative_expression { additive_op multiplicative_expression } ;
+
+additive_op
+    = "+" | "-" ;
+
+multiplicative_expression
+    = unary_expression { multiplicative_op unary_expression } ;
+
+multiplicative_op
+    = "*" | "/" | "%" ;
+
+unary_expression
+    = [ unary_op ] postfix_expression
+    | cast_expression
+    | move_expression ;
+
+unary_op
+    = "-" | "+" | "!" | "~" | "&" | "*" ;
+
+(* Explicit linear move: zeros source after producing rvalue *)
+move_expression
+    = "move" unary_expression ;
+
+(* D-style casts *)
+cast_expression
+    = "cast" "(" type ")" unary_expression ;
+
+postfix_expression
+    = primary_expression { postfix_op } ;
+
+postfix_op
+    = "[" expression "]"                  (* Array indexing *)
+    | "[" expression ".." expression "]"  (* Dynamic slicing *)
+    | "." identifier                      (* Member / method name / .ptr .length .value *)
+    | "->" identifier                     (* Pointer member or method *)
+    | "." identifier "(" argument_list ")"  (* Method call with implicit this *)
+    | "->" identifier "(" argument_list ")"
+    | ":" identifier "(" argument_list ")"  (* method or UFCS: r:scale(2) *)
+    | "`" ("+" | "-" | "*" | "/") expression  (* Operator overload: a `+ b *)
+    | "!"                                 (* Nullable forced unwrap *)
+    | "(" argument_list ")"               (* Function call *)
+    | "++" | "--"                         (* Postfix increment/decrement *) ;
+
+argument_list
+    = [ expression { "," expression } ] ;
+
+primary_expression
+    = identifier
+    | integer_literal
+    | float_literal
+    | string_literal
+    | boolean_literal
+    | null_literal
+    | "(" expression ")"
+    | cast_compound_literal ;
+
+(* Cast compound literal *)
+cast_compound_literal
+    = "cast" "(" type ")" "{" argument_list "}" ;

@@ -1,0 +1,44 @@
+import core.stdc.stdio;
+import core.stdc.stdlib;
+
+int main() {
+    printf("--- Nullable Declarations and Comparisons ---\n");
+    int? x = null;
+    int? y = 42;
+
+    if (x == null) {
+        printf("x is null\n");
+    } else {
+        printf("x is not null\n");
+    }
+
+    if (y != null) {
+        printf("y is not null: %d\n", y.value);
+    } else {
+        printf("y is null\n");
+    }
+
+    printf("--- Re-assignment ---\n");
+    x = 100;
+    if (x != null) {
+        printf("x is now not null: %d\n", x.value);
+    }
+
+    x = null;
+    if (x == null) {
+        printf("x has been reset to null\n");
+    }
+
+    printf("--- Forced Unwrap ---\n");
+    y = 50;
+    printf("unwrap y: %d\n", y!);
+
+    printf("--- Manual Copy ---\n");
+    int? z = y;
+    if (z != null) {
+        printf("z (copied from y) value: %d\n", z!);
+    }
+
+    printf("Nullable types test passed!\n");
+    return 0;
+}

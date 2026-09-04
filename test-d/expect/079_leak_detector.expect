@@ -1,0 +1,10 @@
+﻿done
+
+=== DMM LEAK REPORT ===
+allocations: 5 | frees: 2
+total allocated: 494 bytes
+total freed: 350 bytes
+2 leak(s) detected:
+  leak[0]: 64 bytes
+  leak[1]: 80 bytes
+=======================

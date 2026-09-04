@@ -1,0 +1,10 @@
+import core.stdc.stdio;
+
+export void test_export() {
+    printf(cast(const char*)"Hello from exported function!\n");
+}
+
+int main() {
+    test_export();
+    return 0;
+}

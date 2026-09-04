@@ -1,0 +1,16 @@
+module test_d.t43_void_param;
+
+import core.stdc.stdio;
+
+void fred(void)
+{
+   printf("yo\n");
+}
+
+int main()
+{
+   fred();
+
+   return 0;
+}
+

@@ -1,0 +1,11 @@
+int printf(const char *format, ...);
+
+int main() {
+    int[5] arr;
+    arr[0] = 10;
+    arr[1] = 20;
+    arr[4] = 50;
+    
+    printf("Array elements: %d, %d, %d\n", arr[0], arr[1], arr[4]);
+    return 0;
+}

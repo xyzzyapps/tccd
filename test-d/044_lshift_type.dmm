@@ -1,0 +1,49 @@
+/* Test file 044: Left-shift type behaviour */
+
+module test.lshift_type;
+
+import core.stdc.stdio;
+
+int n_failed;
+
+void test(int cond, const char *msg) {
+    if (!cond) {
+        printf("FAIL: %s\n", msg);
+        n_failed++;
+    }
+}
+
+int main() {
+    /* signed int left shift */
+    int a = 1;
+    int b = a << 3;
+    test(b == 8, "int lshift");
+
+    /* unsigned int left shift */
+    unsigned int ua = 1;
+    unsigned int ub = ua << 3;
+    test(ub == 8, "unsigned int lshift");
+
+    /* long long left shift */
+    long long la = cast(long long)1;
+    long long lb = la << 40;
+    test(lb == cast(long long)1 << 40, "long long lshift");
+
+    /* shift by zero */
+    int c = 42;
+    int d = c << 0;
+    test(d == 42, "lshift by zero");
+
+    /* unsigned long long */
+    unsigned long long ulla = cast(unsigned long long)1;
+    unsigned long long ullb = ulla << 32;
+    test(ullb == cast(unsigned long long)1 << 32, "unsigned long long lshift");
+
+    /* short gets promoted to int for shift */
+    short sa = 2;
+    short sb = cast(short)(sa << 2);
+    test(sb == 8, "short promoted lshift");
+
+    printf("%d test(s) failed\n", n_failed);
+    return n_failed;
+}

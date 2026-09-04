@@ -1,0 +1,126 @@
+/* Test file 081: Struct with Function Pointers - C-style Interface */
+
+import core.stdc.stdio;
+
+/*
+ * Model a Stack interface using struct plus function pointers,
+ * the typical C-style interface design pattern.
+ *
+ * Uses the D 'fnptr' keyword for function pointer type declarations.
+ * Syntax: return_type fnptr(param_types) field_name;
+ *
+ * This is the D dialect equivalent of C's:
+ *   return_type (*field_name)(param_types);
+ */
+
+struct Stack {
+    int[100] data;
+    int count;
+
+    /* Interface methods declared as function pointer fields */
+    void fnptr(struct Stack *, int) push;
+    int fnptr(struct Stack *) pop;
+    int fnptr(struct Stack *) peek;
+    int fnptr(struct Stack *) isEmpty;
+}
+
+/* ---- Implementation functions ---- */
+
+void stack_push(struct Stack *s, int v) {
+    if (s->count < 100) {
+        s->data[s->count] = v;
+        s->count = s->count + 1;
+    }
+}
+
+int stack_pop(struct Stack *s) {
+    if (s->count > 0) {
+        s->count = s->count - 1;
+        return s->data[s->count];
+    }
+    return -1;
+}
+
+int stack_peek(struct Stack *s) {
+    if (s->count > 0) {
+        return s->data[s->count - 1];
+    }
+    return -1;
+}
+
+int stack_isEmpty(struct Stack *s) {
+    return s->count == 0;
+}
+
+/* Wire the function pointers to initialize the interface */
+void stack_init(struct Stack *s) {
+    s->count = 0;
+    s->push = &stack_push;
+    s->pop = &stack_pop;
+    s->peek = &stack_peek;
+    s->isEmpty = &stack_isEmpty;
+}
+
+/* ---- Tests ---- */
+
+void test_basic_ops() {
+    struct Stack s;
+    stack_init(&s);
+
+    s.push(&s, 10);
+    s.push(&s, 20);
+    s.push(&s, 30);
+
+    printf("peek: %d\n", s.peek(&s));
+    printf("pop: %d\n", s.pop(&s));
+    printf("isEmpty: %d\n", s.isEmpty(&s));
+    printf("pop: %d\n", s.pop(&s));
+    printf("pop: %d\n", s.pop(&s));
+    printf("isEmpty: %d\n", s.isEmpty(&s));
+}
+
+void test_two_stacks() {
+    /* Verify each stack maintains independent state */
+    struct Stack a;
+    struct Stack b;
+    stack_init(&a);
+    stack_init(&b);
+
+    a.push(&a, 1);
+    a.push(&a, 2);
+    b.push(&b, 100);
+    a.push(&a, 3);
+    b.push(&b, 200);
+
+    printf("a pop: %d\n", a.pop(&a));
+    printf("a pop: %d\n", a.pop(&a));
+    printf("a pop: %d\n", a.pop(&a));
+    printf("a isEmpty: %d\n", a.isEmpty(&a));
+    printf("b pop: %d\n", b.pop(&b));
+    printf("b pop: %d\n", b.pop(&b));
+    printf("b isEmpty: %d\n", b.isEmpty(&b));
+}
+
+void test_edge_cases() {
+    struct Stack s;
+    stack_init(&s);
+
+    /* Pop from empty stack */
+    printf("pop empty: %d\n", s.pop(&s));
+    printf("peek empty: %d\n", s.peek(&s));
+    printf("isEmpty empty: %d\n", s.isEmpty(&s));
+
+    /* Push and pop repeatedly */
+    s.push(&s, 99);
+    printf("push-pop: %d\n", s.pop(&s));
+    printf("isEmpty after pop: %d\n", s.isEmpty(&s));
+}
+
+int main() {
+    test_basic_ops();
+    test_two_stacks();
+    test_edge_cases();
+
+    printf("Test 081 passed: Struct function pointer interface works correctly\n");
+    return 0;
+}

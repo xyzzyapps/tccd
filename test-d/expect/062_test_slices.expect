@@ -1,0 +1,4 @@
+slice.length = 3
+slice[0] = 0
+slice[1] = 10
+slice[2] = 20

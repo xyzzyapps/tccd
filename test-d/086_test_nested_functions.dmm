@@ -1,0 +1,38 @@
+/* Nested functions with capture of outer locals via __nest_env frame pointer. */
+
+import core.stdc.stdio;
+
+int outer_add(int x) {
+    int nested(int y) {
+        return x + y;
+    }
+    return nested(10);
+}
+
+int sum_to(int n) {
+    int acc = 0;
+    void add(int k) {
+        if (k > 0) {
+            acc = acc + k;
+            add(k - 1);
+        }
+    }
+    add(n);
+    return acc;
+}
+
+int multi_local(void) {
+    int a = 3;
+    int b = 4;
+    int combine(void) {
+        return a * b;
+    }
+    return combine();
+}
+
+int main() {
+    printf("%d\n", outer_add(5));
+    printf("%d\n", sum_to(5));
+    printf("%d\n", multi_local());
+    return 0;
+}

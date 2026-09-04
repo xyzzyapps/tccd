@@ -1,0 +1,31 @@
+/* Test file 068: Special Floating Point Values (NaN, Infinity) */
+
+import core.stdc.stdio;
+
+void test_nan() {
+    float nan_val = __nan__;
+    float snan_val = __snan__;
+    float inf_val = __inf__;
+    
+    /* Test NaN comparisons */
+    assert(nan_val != nan_val);  /* NaN != NaN */
+    assert(nan_val < 1.0f == false);  /* NaN < x is false */
+    assert(nan_val > 1.0f == false);  /* NaN > x is false */
+    assert(nan_val == 1.0f == false);  /* NaN == x is false */
+    
+    /* Test Infinity arithmetic */
+    assert(inf_val + 1.0f == inf_val);  /* inf + 1 == inf */
+    assert(inf_val - 1.0f == inf_val);  /* inf - 1 == inf */
+    assert(inf_val * 2.0f == inf_val);  /* inf * 2 == inf */
+    
+    /* Test inf - inf */
+    float nan_from_inf = inf_val - inf_val;
+    assert(nan_from_inf != nan_from_inf);  /* inf - inf == nan */
+    
+    printf("Test 068 passed: Special floating point values work correctly\n");
+}
+
+int main() {
+    test_nan();
+    return 0;
+}

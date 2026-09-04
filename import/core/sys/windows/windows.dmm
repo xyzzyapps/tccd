@@ -1,0 +1,133 @@
+module core.sys.windows.windows;
+
+alias HWND = void*;
+alias HANDLE = void*;
+alias HINSTANCE = void*;
+alias HDC = void*;
+alias HBRUSH = void*;
+alias HICON = void*;
+alias HCURSOR = void*;
+alias HGDIOBJ = void*;
+
+alias UINT = unsigned int;
+alias DWORD = unsigned int;
+alias WPARAM = unsigned long long;
+alias LPARAM = long long;
+alias LRESULT = long long;
+alias WNDPROC = void*;
+alias LPSTR = char*;
+alias LPCSTR = const char*;
+
+
+
+struct MSG {
+    HWND hwnd;
+    UINT message;
+    WPARAM wParam;
+    LPARAM lParam;
+    DWORD time;
+    int pt_x;
+    int pt_y;
+};
+
+struct WNDCLASS {
+    UINT style;
+    WNDPROC lpfnWndProc;
+    int cbClsExtra;
+    int cbWndExtra;
+    HINSTANCE hInstance;
+    HICON hIcon;
+    HCURSOR hCursor;
+    HBRUSH hbrBackground;
+    LPCSTR lpszMenuName;
+    LPCSTR lpszClassName;
+};
+
+struct RECT {
+    int left;
+    int top;
+    int right;
+    int bottom;
+};
+
+struct PAINTSTRUCT {
+    HDC hdc;
+    int fErase;
+    struct RECT rcPaint;
+    int fRestore;
+    int fIncUpdate;
+    char[32] rgbReserved;
+};
+
+enum {
+    WM_CREATE = 0x0001,
+    WM_DESTROY = 0x0002,
+    WM_PAINT = 0x000F,
+    WM_KEYDOWN = 0x0100,
+    WM_RBUTTONUP = 0x0205,
+    VK_ESCAPE = 0x001B,
+    TRANSPARENT = 1,
+    DT_CENTER = 0x00000001,
+    DT_SINGLELINE = 0x00000020,
+    DT_VCENTER = 0x00000004,
+    CS_VREDRAW = 0x0001,
+    CS_HREDRAW = 0x0002,
+    CS_DBLCLKS = 0x0008,
+    BLACK_BRUSH = 4,
+    IDI_APPLICATION = 32512,
+    IDC_ARROW = 32512,
+    WS_OVERLAPPED = 0x00000000,
+    WS_CAPTION = 0x00C00000,
+    WS_SYSMENU = 0x00080000,
+    WS_THICKFRAME = 0x00040000,
+    WS_MINIMIZEBOX = 0x00020000,
+    WS_MAXIMIZEBOX = 0x00010000,
+    WS_OVERLAPPEDWINDOW = 0x00CF0000,
+    WS_VISIBLE = 0x10000000,
+    CW_USEDEFAULT = 0x80000000,
+    SWP_NOSIZE = 0x0001,
+    SWP_NOZORDER = 0x0004,
+    SWP_NOACTIVATE = 0x0010,
+    MB_ICONINFORMATION = 0x00000040
+};
+
+void PostQuitMessage(int nExitCode);
+int DestroyWindow(HWND hWnd);
+HDC BeginPaint(HWND hWnd, struct PAINTSTRUCT* lpPaint);
+int EndPaint(HWND hWnd, struct PAINTSTRUCT* lpPaint);
+int GetClientRect(HWND hWnd, struct RECT* lpRect);
+DWORD SetTextColor(HDC hdc, DWORD color);
+int SetBkMode(HDC hdc, int mode);
+int DrawTextA(HDC hdc, LPCSTR lpchText, int cchText, struct RECT* lprc, UINT format);
+LRESULT DefWindowProcA(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
+HGDIOBJ GetStockObject(int i);
+HICON LoadIconA(HINSTANCE hInstance, LPCSTR lpIconName);
+HCURSOR LoadCursorA(HINSTANCE hInstance, LPCSTR lpCursorName);
+unsigned short RegisterClassA(const struct WNDCLASS* lpWndClass);
+
+HWND CreateWindowExA(
+    DWORD dwExStyle,
+    LPCSTR lpClassName,
+    LPCSTR lpWindowName,
+    DWORD dwStyle,
+    int X,
+    int Y,
+    int nWidth,
+    int nHeight,
+    HWND hWndParent,
+    void* hMenu,
+    HINSTANCE hInstance,
+    void* lpParam
+);
+
+int GetMessageA(struct MSG* lpMsg, HWND hWnd, UINT wMsgFilterMin, UINT wMsgFilterMax);
+int TranslateMessage(const struct MSG* lpMsg);
+LRESULT DispatchMessageA(const struct MSG* lpMsg);
+HWND GetParent(HWND hWnd);
+HWND GetDesktopWindow();
+int GetWindowRect(HWND hWnd, struct RECT* lpRect);
+int SetWindowPos(HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, UINT uFlags);
+
+
+int MessageBoxA(HWND hWnd, LPCSTR lpText, LPCSTR lpCaption, UINT uType);
+

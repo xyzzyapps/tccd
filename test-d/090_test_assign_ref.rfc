@@ -1,0 +1,40 @@
+/* RefinedC: fat assign-ref (ref / Name_ref) carries on_assign across calls */
+import core.stdc.stdio;
+
+refined int Pos where (this > 0);
+
+void set_pos(Pos_ref r, int v)
+{
+    /* store through fat ref — runs Pos check even in another function */
+    *r = v;
+}
+
+void set_pos_sugar(Pos_ref r, int v)
+{
+    r = v;
+}
+
+int main()
+{
+    Pos x = 1;
+    Pos_ref r = ref(x);
+
+    printf("x0=%d\n", cast(int)x);
+
+    *r = 7;
+    printf("x1=%d\n", cast(int)x);
+
+    r = 11;
+    printf("x2=%d\n", cast(int)x);
+
+    set_pos(r, 13);
+    printf("x3=%d\n", cast(int)x);
+
+    set_pos_sugar(ref(x), 17);
+    printf("x4=%d\n", cast(int)x);
+
+    printf("ptr_ok=%d\n", r.ptr != null);
+    printf("fn_ok=%d\n", r.on_assign != null);
+
+    return 0;
+}

@@ -1,0 +1,19 @@
+peek: 30
+pop: 30
+isEmpty: 0
+pop: 20
+pop: 10
+isEmpty: 1
+a pop: 3
+a pop: 2
+a pop: 1
+a isEmpty: 1
+b pop: 200
+b pop: 100
+b isEmpty: 1
+pop empty: -1
+peek empty: -1
+isEmpty empty: 1
+push-pop: 99
+isEmpty after pop: 1
+Test 081 passed: Struct function pointer interface works correctly

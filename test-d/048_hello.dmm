@@ -1,0 +1,8 @@
+module test.hello;
+
+import core.stdc.stdio;
+
+int main() {
+    printf(cast(const char*) "Hello, BetterC World!\n");
+    return 0;
+}

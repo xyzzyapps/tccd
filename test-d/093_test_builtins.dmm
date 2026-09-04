@@ -1,0 +1,20 @@
+/* pointer, string, auto, bool, null — dialect builtins */
+
+import core.stdc.stdio;
+
+int main() {
+    bool ok = true;
+    bool no = false;
+    printf("bool=%d %d\n", ok, no);
+
+    string s = "hello";
+    printf("string=%s\n", s);
+
+    int n = 7;
+    auto m = n;
+    printf("auto=%d\n", m);
+
+    pointer z = null;
+    printf("isnull=%d\n", z == null);
+    return 0;
+}

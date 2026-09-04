@@ -1,0 +1,8 @@
+module test.ex1;
+
+import core.stdc.stdio;
+
+int main() {
+    printf("Hello World from BetterC ex1!\n");
+    return 0;
+}

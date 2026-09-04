@@ -1,0 +1,27 @@
+/* Test file 083: Backtick operator dispatch a `+ b */
+
+module test.btick_ops;
+
+import core.stdc.stdio;
+
+struct Adder {
+    int total;
+    Adder operator_plus(Adder other) {
+        Adder res;
+        res.total = this->total + other.total;
+        return res;
+    }
+};
+
+void test() {
+    Adder a;
+    a.total = 5;
+    Adder b;
+    b.total = 10;
+    Adder c = a `+ b;
+    printf("c.total: %d\n", c.total);
+}
+int main() {
+    test();
+    return 0;
+}

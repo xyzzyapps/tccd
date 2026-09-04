@@ -1,0 +1,20 @@
+import core.stdc.stdio;
+
+int main() {
+    int[5] arr;
+    int i;
+
+    // Initialize array
+    for (i = 0; i < 5; i++) {
+        arr[i] = i * 10;
+    }
+
+    // Test 1: Basic slice declaration
+    int[] slice = arr[0..3];
+    printf("slice.length = %d\n", slice.length);
+    printf("slice[0] = %d\n", slice[0]);
+    printf("slice[1] = %d\n", slice[1]);
+    printf("slice[2] = %d\n", slice[2]);
+
+    return 0;
+}

@@ -1,0 +1,44 @@
+import core.stdc.stdio;
+
+// Test 1: Basic inline function
+inline int max(int a, int b) {
+    return a > b ? a : b;
+}
+
+// Test 2: Inline function with multiple statements
+inline int abs_val(int x) {
+    if (x < 0) {
+        return -x;
+    }
+    return x;
+}
+
+// Test 3: Inline function used multiple times
+inline int double_val(int x) {
+    return x + x;
+}
+
+// Test 4: Inline function with void return
+inline void print_sum(int a, int b) {
+    printf("sum: %d\n", a + b);
+}
+
+int main() {
+    // Test 1
+    printf("max(3, 7) = %d\n", max(3, 7));
+    printf("max(-1, -5) = %d\n", max(-1, -5));
+
+    // Test 2
+    printf("abs_val(-42) = %d\n", abs_val(-42));
+    printf("abs_val(42) = %d\n", abs_val(42));
+
+    // Test 3 (used multiple times)
+    printf("double_val(21) = %d\n", double_val(21));
+    printf("double_val(double_val(5)) = %d\n", double_val(double_val(5)));
+
+    // Test 4
+    print_sum(10, 20);
+    print_sum(-3, 8);
+
+    return 0;
+}

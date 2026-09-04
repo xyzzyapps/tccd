@@ -1,0 +1,84 @@
+21:
+  code: "int a = 5;"
+  vars:
+    a: 5
+    c: First
+    p:
+      x: 1
+      y: 2
+    n:
+      pt:
+        x: 1
+        y: 2
+      ch: First
+      name: null
+    arr:
+      - 100
+      - 200
+      - 300
+30:
+  code: "a"
+  vars:
+    a: 5
+33:
+  code: "if (a > 3) {"
+  vars:
+    a: 5
+34:
+  code: "printf(\"a is > 3\\n\");"
+  vars:
+40:
+  code: "int i = 0;"
+  vars:
+    i: 0
+41:
+  code: "while (i < 2) {"
+  vars:
+    i: 0
+42:
+  code: "i = i + 1;"
+  vars:
+    i: 1
+41:
+  code: "while (i < 2) {"
+  vars:
+    i: 1
+42:
+  code: "i = i + 1;"
+  vars:
+    i: 2
+41:
+  code: "while (i < 2) {"
+  vars:
+    i: 2
+46:
+  code: "for (int k = 0; k < 1; k = k + 1) {"
+  vars:
+    k: 0
+46:
+  code: "for (int k = 0; k < 1; k = k + 1) {"
+  vars:
+    k: 0
+47:
+  code: "a = a + k;"
+  vars:
+    a: 5
+    k: 0
+46:
+  code: "for (int k = 0; k < 1; k = k + 1) {"
+  vars:
+    k: 1
+46:
+  code: "for (int k = 0; k < 1; k = k + 1) {"
+  vars:
+    k: 1
+51:
+  code: "goto my_label;"
+  vars:
+    goto: "my_label"
+54:
+  code: "printf(\"done\\n\");"
+  vars:
+56:
+  code: "return 0;"
+  vars:

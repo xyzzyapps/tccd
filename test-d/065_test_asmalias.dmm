@@ -1,0 +1,20 @@
+int printf(const char *format, ...);
+
+int add(int a, int b) {
+    return a + b;
+}
+
+// Transparently alias add as sum
+asmalias sum = add;
+
+int main() {
+    int x = sum(10, 20);
+    printf("sum(10, 20) = %d\n", x);
+
+    // Test alias of global variables
+    static int secret_value = 42;
+    asmalias public_value = secret_value;
+    printf("public_value = %d\n", public_value);
+
+    return 0;
+}

@@ -1,0 +1,23 @@
+import core.stdc.stdio;
+
+struct Point {
+    int x;
+    int y;
+} // Semicolon omitted!
+
+enum Color {
+    Red,
+    Green,
+    Blue
+} // Semicolon omitted!
+
+int main() {
+    Point p;
+    p.x = 10;
+    p.y = 20;
+
+    Color c = Green;
+
+    printf("Point x: %d, y: %d, color: %d\n", p.x, p.y, c);
+    return 0;
+}

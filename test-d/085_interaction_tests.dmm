@@ -1,0 +1,52 @@
+import core.stdc.stdio;
+
+// 1. Shorthand single-line function using kebab-case
+int double-val(int x-val) => x-val * 2;
+
+// 2. Function using slices, nullable types, defer, and kebab-case
+int process-data(int[] slice-in, int? default-opt) {
+    printf("[DEBUG] entering process-data\n");
+    defer {
+        printf("[DEBUG] leaving process-data\n");
+    }
+
+    int total-sum = 0;
+
+    for (int i = 0; i < cast(int)slice-in.length; i++) {
+        int val = slice-in.ptr[i];
+        
+        // Use shorthand function
+        int doubled = double-val(val);
+        total-sum = total-sum + doubled;
+    }
+
+    // Work with nullable type using DMM-specific syntax (.value or !)
+    if (default-opt != null) {
+        int val-opt = default-opt.value;
+        total-sum = total-sum + val-opt;
+    }
+
+    return total-sum;
+}
+
+int main() {
+    int[4] arr = {5, 10, 15, 20};
+    int[] my-slice;
+    my-slice.ptr = &arr[0];
+    my-slice.length = 4;
+
+    int? my-default = 100;
+
+    int result = process-data(my-slice, my-default);
+    printf("Result with default: %d\n", result); // Expected: (5*2 + 10*2 + 15*2 + 20*2) + 100 = 100 + 100 = 200
+
+    int? no-default = null;
+    int result2 = process-data(my-slice, no-default);
+    printf("Result without default: %d\n", result2); // Expected: 100
+
+    if (result == 200 && result2 == 100) {
+        printf("All DMM feature interaction tests passed successfully!\n");
+        return 0;
+    }
+    return 1;
+}

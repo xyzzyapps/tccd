@@ -1,0 +1,7 @@
+test_basic_lifecycle passed
+test_alignment passed
+test_growth passed
+test_array_allocation passed
+test_multiple_allocations passed
+test_reset_reuse passed
+Test 071 passed: Arena allocator works correctly

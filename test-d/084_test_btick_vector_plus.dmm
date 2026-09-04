@@ -1,0 +1,28 @@
+/* Test file 084: Backtick operator dispatch a `+ b with 8-byte Vector struct */
+
+module test.btick_vector_plus;
+
+import core.stdc.stdio;
+
+struct Vector {
+    int x, y;
+    Vector operator_plus(Vector other) {
+        Vector res;
+        res.x = this->x + other.x;
+        res.y = this->y + other.y;
+        return res;
+    }
+};
+
+void test() {
+    Vector v1;
+    v1.x = 1; v1.y = 2;
+    Vector v2;
+    v2.x = 10; v2.y = 20;
+    Vector v3 = v1 `+ v2;
+    printf("v3: %d %d\n", v3.x, v3.y);
+}
+int main() {
+    test();
+    return 0;
+}

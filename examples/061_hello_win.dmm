@@ -1,0 +1,127 @@
+module test.hello_win;
+
+import core.sys.windows.windows;
+
+const char* szAppName = "HELLO_WIN";
+const char* szTitle   = "HELLO_WIN";
+const char* pWindowText;
+
+void CenterWindow(HWND hWnd);
+
+LRESULT WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    switch (message) {
+        case WM_CREATE:
+            CenterWindow(hwnd);
+            break;
+
+        case WM_DESTROY:
+            PostQuitMessage(0);
+            break;
+
+        case WM_RBUTTONUP:
+            DestroyWindow(hwnd);
+            break;
+
+        case WM_KEYDOWN:
+            if (VK_ESCAPE == wParam)
+                DestroyWindow(hwnd);
+            break;
+
+        case WM_PAINT:
+        {
+            struct PAINTSTRUCT ps;
+            HDC         hdc;
+            struct RECT        rc;
+            hdc = BeginPaint(hwnd, &ps);
+
+            GetClientRect(hwnd, &rc);
+            SetTextColor(hdc, cast(DWORD)(240 | (240 << 8) | (96 << 16)));
+            SetBkMode(hdc, TRANSPARENT);
+            DrawTextA(hdc, pWindowText, -1, &rc, DT_CENTER|DT_SINGLELINE|DT_VCENTER);
+
+            EndPaint(hwnd, &ps);
+            break;
+        }
+
+        default:
+            return DefWindowProcA(hwnd, message, wParam, lParam);
+    }
+    return 0;
+}
+
+int WinMain(
+        HINSTANCE hInstance,
+        HINSTANCE hPrevInstance,
+        LPSTR lpCmdLine,
+        int nCmdShow
+        )
+{
+    struct MSG msg;
+    struct WNDCLASS wc;
+    HWND hwnd;
+
+    pWindowText = lpCmdLine[0] ? lpCmdLine : cast(LPSTR)"Hello Windows from BetterC!";
+
+    memset(&wc, 0, sizeof(struct WNDCLASS));
+    wc.hInstance     = hInstance;
+    wc.lpszClassName = szAppName;
+    wc.lpfnWndProc   = cast(WNDPROC)&WndProc;
+    wc.style         = CS_DBLCLKS|CS_VREDRAW|CS_HREDRAW;
+    wc.hbrBackground = cast(HBRUSH)GetStockObject(BLACK_BRUSH);
+    wc.hIcon         = LoadIconA(null, cast(LPCSTR)IDI_APPLICATION);
+    wc.hCursor       = LoadCursorA(null, cast(LPCSTR)IDC_ARROW);
+
+    if (0 == RegisterClassA(&wc))
+        return 0;
+
+    hwnd = CreateWindowExA(
+        0,
+        szAppName,
+        szTitle,
+        WS_OVERLAPPEDWINDOW|WS_VISIBLE,
+        CW_USEDEFAULT,
+        CW_USEDEFAULT,
+        360,
+        240,
+        null,
+        null,
+        hInstance,
+        null);
+
+    if (null == hwnd)
+        return 0;
+
+    while (GetMessageA(&msg, null, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageA(&msg);
+    }
+
+    return cast(int)msg.wParam;
+}
+
+void CenterWindow(HWND hwnd_self)
+{
+    HWND hwnd_parent;
+    struct RECT rw_self;
+    struct RECT rc_parent;
+    struct RECT rw_parent;
+    int xpos, ypos;
+
+    hwnd_parent = GetParent(hwnd_self);
+    if (null == hwnd_parent)
+        hwnd_parent = GetDesktopWindow();
+
+    GetWindowRect(hwnd_parent, &rw_parent);
+    GetClientRect(hwnd_parent, &rc_parent);
+    GetWindowRect(hwnd_self, &rw_self);
+
+    xpos = rw_parent.left + (rc_parent.right + rw_self.left - rw_self.right) / 2;
+    ypos = rw_parent.top + (rc_parent.bottom + rw_self.top - rw_self.bottom) / 2;
+
+    SetWindowPos(
+        hwnd_self, null,
+        xpos, ypos, 0, 0,
+        SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE
+        );
+}

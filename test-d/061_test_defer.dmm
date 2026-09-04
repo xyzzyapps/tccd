@@ -1,0 +1,70 @@
+import core.stdc.stdio;
+
+void test_simple() {
+    printf("--- test_simple ---\n");
+    defer printf("defer 1 (outermost)\n");
+    {
+        defer printf("defer 2 (inner block)\n");
+        printf("body inside inner block\n");
+    }
+    printf("body of outermost\n");
+}
+
+void test_reverse_order() {
+    printf("\n--- test_reverse_order ---\n");
+    defer printf("defer A\n");
+    defer printf("defer B\n");
+    defer printf("defer C\n");
+    printf("body executing\n");
+}
+
+void test_return() {
+    printf("\n--- test_return ---\n");
+    defer printf("defer return 1\n");
+    {
+        defer printf("defer return 2\n");
+        if (1) {
+            defer printf("defer return 3\n");
+            printf("returning...\n");
+            return;
+        }
+    }
+}
+
+void test_goto() {
+    printf("\n--- test_goto ---\n");
+    defer printf("defer goto outermost\n");
+    {
+        defer printf("defer goto inner block 1\n");
+        {
+            defer printf("defer goto inner block 2\n");
+            printf("jumping...\n");
+            goto cleanup;
+        }
+    }
+cleanup:
+    printf("at cleanup label\n");
+}
+
+void test_break_continue() {
+    printf("\n--- test_break_continue ---\n");
+    for (int i = 0; i < 2; i++) {
+        printf("loop i = %d\n", i);
+        defer printf("defer loop end\n");
+        if (i == 0) {
+            printf("continuing...\n");
+            continue;
+        }
+        printf("breaking...\n");
+        break;
+    }
+}
+
+int main() {
+    test_simple();
+    test_reverse_order();
+    test_return();
+    test_goto();
+    test_break_continue();
+    return 0;
+}

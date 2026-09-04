@@ -1,0 +1,8 @@
+pos=3
+pos2=9
+range=1..4
+box=0
+has_x=1
+has_w=0
+impl_xy=1
+impl_range=0
