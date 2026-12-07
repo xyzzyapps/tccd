@@ -1017,6 +1017,39 @@ LIBTCCAPI void tcc_undefine_symbol(TCCState *s1, const char *sym)
 }
 
 
+/* Record a version identifier. defined=0 makes it merely "known" so that
+   version(X) on another platform is false instead of an error. */
+ST_FUNC void dmm_version_set(TCCState *s1, const char *name, int defined)
+{
+    int i;
+    for (i = 0; i < s1->nb_versions; i++) {
+        if (!strcmp(s1->versions[i].name, name)) {
+            if (defined)
+                s1->versions[i].defined = 1;
+            return;
+        }
+    }
+    s1->versions = tcc_realloc(s1->versions,
+                               (s1->nb_versions + 1) * sizeof *s1->versions);
+    s1->versions[s1->nb_versions].name = tcc_strdup(name);
+    s1->versions[s1->nb_versions].defined = defined;
+    s1->nb_versions++;
+}
+
+/* 1 = defined, 0 = known but undefined on this target, -1 = unknown name */
+ST_FUNC int dmm_version_check(TCCState *s1, const char *name)
+{
+    int i;
+    if (!strcmp(name, "all"))
+        return 1;
+    if (!strcmp(name, "none"))
+        return 0;
+    for (i = 0; i < s1->nb_versions; i++)
+        if (!strcmp(s1->versions[i].name, name))
+            return s1->versions[i].defined;
+    return -1;
+}
+
 LIBTCCAPI TCCState *tcc_new(void)
 {
     TCCState *s;
@@ -1057,6 +1090,48 @@ LIBTCCAPI TCCState *tcc_new(void)
     /* might be used in error() before preprocess_start() */
     s->include_stack_ptr = s->include_stack;
 
+    /* dmm version identifiers for version() / static if.
+       Platform names are always "known"; only the matching target defines them. */
+    dmm_version_set(s, "all", 1);
+    dmm_version_set(s, "none", 0);
+    dmm_version_set(s, "dmm", 1);
+    dmm_version_set(s, "DMM", 1);
+    dmm_version_set(s, "BetterC", 1);
+    dmm_version_set(s, "D_Version2", 1);
+    dmm_version_set(s, "Windows", 0);
+    dmm_version_set(s, "Win32", 0);
+    dmm_version_set(s, "Win64", 0);
+    dmm_version_set(s, "Posix", 0);
+    dmm_version_set(s, "linux", 0);
+    dmm_version_set(s, "OSX", 0);
+    dmm_version_set(s, "X86_64", 0);
+    dmm_version_set(s, "I386", 0);
+    dmm_version_set(s, "ARM", 0);
+    dmm_version_set(s, "ARM64", 0);
+#ifdef TCC_TARGET_PE
+    dmm_version_set(s, "Windows", 1);
+    dmm_version_set(s, "Win32", 1);
+#ifdef TCC_TARGET_X86_64
+    dmm_version_set(s, "Win64", 1);
+#endif
+#else
+    dmm_version_set(s, "Posix", 1);
+#ifdef TCC_TARGET_MACHO
+    dmm_version_set(s, "OSX", 1);
+#else
+    dmm_version_set(s, "linux", 1);
+#endif
+#endif
+#if defined TCC_TARGET_X86_64
+    dmm_version_set(s, "X86_64", 1);
+#elif defined TCC_TARGET_I386
+    dmm_version_set(s, "I386", 1);
+#elif defined TCC_TARGET_ARM
+    dmm_version_set(s, "ARM", 1);
+#elif defined TCC_TARGET_ARM64
+    dmm_version_set(s, "ARM64", 1);
+#endif
+
     tcc_set_lib_path(s, CONFIG_TCCDIR);
 #ifdef CONFIG_TCC_SWITCHES /* predefined options */
     tcc_set_options(s, CONFIG_TCC_SWITCHES);
@@ -1073,8 +1148,13 @@ LIBTCCAPI TCCState *tcc_new(void)
 
 LIBTCCAPI void tcc_delete(TCCState *s1)
 {
+    int i;
     /* free sections */
     tccelf_delete(s1);
+
+    for (i = 0; i < s1->nb_versions; i++)
+        tcc_free(s1->versions[i].name);
+    tcc_free(s1->versions);
 
     /* free library paths */
     dynarray_reset(&s1->library_paths, &s1->nb_library_paths);
@@ -2012,6 +2092,7 @@ enum {
     TCC_OPTION_json_errors,
     TCC_OPTION_trace,
     TCC_OPTION_leakcheck,
+    TCC_OPTION_version,
 };
 
 #define TCC_OPTION_HAS_ARG 0x0001
@@ -2022,6 +2103,7 @@ static const TCCOption tcc_options[] = {
     { "-help", TCC_OPTION_HELP, 0 },
     { "?", TCC_OPTION_HELP, 0 },
     { "hh", TCC_OPTION_HELP2, 0 },
+    { "version=", TCC_OPTION_version, TCC_OPTION_HAS_ARG | TCC_OPTION_NOSEP },
     { "v", TCC_OPTION_v, TCC_OPTION_HAS_ARG | TCC_OPTION_NOSEP },
     { "-version", TCC_OPTION_v, 0 }, /* handle as verbose, also prints version*/
     { "I", TCC_OPTION_I, TCC_OPTION_HAS_ARG },
@@ -2589,6 +2671,11 @@ PUB_FUNC int tcc_parse_args(TCCState *s, int *pargc, char ***pargv)
             break;
         case TCC_OPTION_leakcheck:
             s->do_leakcheck = 1;
+            break;
+        case TCC_OPTION_version:
+            if (!*optarg)
+                return tcc_error_noabort("argument to '-version=' is missing");
+            dmm_version_set(s, optarg, 1);
             break;
         case TCC_OPTION_HELP:
             x = OPT_HELP;

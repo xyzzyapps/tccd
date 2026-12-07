@@ -721,6 +721,12 @@ struct sym_attr {
 #define PE_DLLCHARACTERISTICS_TERMINAL_SERVER_AWARE 0x8000
 #endif
 
+/* dmm version identifier: known to the compiler; defined or not on this target */
+struct DmmVersion {
+    char *name;
+    int defined;
+};
+
 struct TCCState {
     unsigned char verbose; /* if true, display some information during compilation */
     unsigned char nostdinc; /* if true, no standard headers are added */
@@ -1010,6 +1016,9 @@ struct TCCState {
     /* BetterC loaded modules */
     char **loaded_modules;
     int nb_loaded_modules;
+    /* dmm version identifiers (-version=Name / version = Name;) */
+    struct DmmVersion *versions;
+    int nb_versions;
 };
 
 struct filespec {
@@ -1256,6 +1265,10 @@ PUB_FUNC void _tcc_warning(const char *fmt, ...) PRINTF_LIKE(1,2);
 
 /* other utilities */
 ST_FUNC void dynarray_add(void *ptab, int *nb_ptr, void *data);
+ST_FUNC void dmm_version_set(TCCState *s1, const char *name, int defined);
+/* 1 = defined, 0 = known but not defined, -1 = unknown (typo) */
+ST_FUNC int dmm_version_check(TCCState *s1, const char *name);
+ST_FUNC int pe_dll_has_export(const char *filename, const char *name);
 ST_FUNC void dynarray_reset(void *pp, int *n);
 ST_INLN void cstr_ccat(CString *cstr, int ch);
 ST_FUNC void cstr_cat(CString *cstr, const char *str, int len);

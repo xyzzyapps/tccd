@@ -1,0 +1,3 @@
+stmt yes
+unbraced yes
+INT4=1 HAS_X=1 sizeofBig=32

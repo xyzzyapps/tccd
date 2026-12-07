@@ -97,6 +97,7 @@
      DEF(TOK_IMPLEMENTS, "__implements")
      DEF(TOK_NULLPTR, "nullptr")
      DEF(TOK_STRING, "string")
+     DEF(TOK_VERSION, "version")
      DEF(TOK_DOT2, "..")
 
 

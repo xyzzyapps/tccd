@@ -819,6 +819,9 @@ static int gvtst(int inv, int t);
 static void gen_inline_functions(TCCState *s);
 static void free_inline_functions(TCCState *s);
 static void skip_or_save_block(TokenString **str);
+static void moved_mark(Sym *s);
+static void moved_clear(Sym *s);
+static void moved_check_use(Sym *s);
 static inline void convert_parameter_type(CType *pt);
 static void gv_dup(void);
 static int get_temp_local_var(int size,int align,int *r2);
@@ -7766,6 +7769,8 @@ ST_FUNC void unary(void)
         next();
         unary();
         test_lvalue();
+        if (vtop->sym)
+            moved_mark(vtop->sym);
         {
             int bt = vtop->type.t & VT_BTYPE;
             CType moved_type = vtop->type;
@@ -8365,6 +8370,9 @@ special_math_val:
             /* Outer local via nested capture — already on vstack as lvalue */
             break;
         }
+        /* Reading a moved value warns; `x = ...` is a write, not a read. */
+        if (s && tok != '=')
+            moved_check_use(s);
         if (!s || IS_ASM_SYM(s)) {
             const char *name = get_tok_str(t, NULL);
             if (tok != '(')
@@ -9370,6 +9378,8 @@ static void expr_eq(void)
     expr_cond();
     if ((t = tok) == '=' || TOK_ASSIGN(t)) {
         int dest_is_move = (vtop->type.t & VT_MOVE) != 0;
+        Sym *dest_sym = vtop->sym;
+        CType dest_type = vtop->type;
         SValue src_lv;
         int do_move_xfer = 0;
         /* Capture refined-field parent before RHS (RHS may touch other fields) */
@@ -9432,6 +9442,10 @@ static void expr_eq(void)
                 refined_check_value(&vtop[-1].type);
         }
         vstore();
+        /* Only clear when the destination really is the symbol itself
+           (not e.g. a field or pointee accessed through it). */
+        if (dest_sym && is_compatible_unqualified_types(&dest_sym->type, &dest_type))
+            moved_clear(dest_sym);
         if (do_move_xfer) {
             /* zero original source lvalue */
             vpushv(&src_lv);
@@ -9443,6 +9457,8 @@ static void expr_eq(void)
             }
             vstore();
             vpop();
+            if (src_lv.sym)
+                moved_mark(src_lv.sym);
         }
         /* Phase 2: field write into refined object → re-check whole invariant */
         if (need_parent_check && parent_is_local) {
@@ -9799,8 +9815,96 @@ static void new_scope(struct scope *o)
     ++local_scope;
 }
 
+/* ------------------------------------------------------------------------- */
+/* Move linearity lint (warnings only, not an ownership system).
+   A symbol is "moved" after `move x` or after being the source of a
+   move-qualified assignment. Using it again warns until it is reassigned
+   or its scope ends. Marks made in an inner scope are dropped when that
+   scope ends; marks on outer variables survive. */
+
+typedef struct MovedSym {
+    Sym *sym;
+    struct MovedSym *next;
+} MovedSym;
+
+static MovedSym *moved_syms;
+
+static int moved_trackable(Sym *s)
+{
+    if (!s || (s->v & SYM_FIELD))
+        return 0;
+    if ((s->type.t & VT_BTYPE) == VT_FUNC || (s->type.t & VT_TYPEDEF))
+        return 0;
+    return 1;
+}
+
+static MovedSym *moved_find(Sym *s)
+{
+    MovedSym *m;
+    for (m = moved_syms; m; m = m->next)
+        if (m->sym == s)
+            return m;
+    return NULL;
+}
+
+static void moved_mark(Sym *s)
+{
+    MovedSym *m;
+    if (!moved_trackable(s) || moved_find(s))
+        return;
+    m = tcc_malloc(sizeof *m);
+    m->sym = s;
+    m->next = moved_syms;
+    moved_syms = m;
+}
+
+static void moved_clear(Sym *s)
+{
+    MovedSym **pm = &moved_syms;
+    while (*pm) {
+        MovedSym *m = *pm;
+        if (m->sym == s) {
+            *pm = m->next;
+            tcc_free(m);
+        } else {
+            pm = &m->next;
+        }
+    }
+}
+
+static void moved_check_use(Sym *s)
+{
+    if (s && moved_find(s))
+        tcc_warning("use of moved value '%s'", get_tok_str(s->v & ~SYM_FIELD, NULL));
+}
+
+/* Drop marks belonging to the scope that is being left. */
+static void moved_scope_exit(int depth)
+{
+    MovedSym **pm = &moved_syms;
+    while (*pm) {
+        MovedSym *m = *pm;
+        if (m->sym->sym_scope >= depth) {
+            *pm = m->next;
+            tcc_free(m);
+        } else {
+            pm = &m->next;
+        }
+    }
+}
+
+static void moved_reset(void)
+{
+    while (moved_syms) {
+        MovedSym *m = moved_syms;
+        moved_syms = m->next;
+        tcc_free(m);
+    }
+}
+
 static void prev_scope(struct scope *o, int is_expr)
 {
+    moved_scope_exit(local_scope);
     vla_leave(o->prev);
 
     if (o->cl.s != o->prev->cl.s)
@@ -9921,6 +10025,131 @@ static void gexpr_decl(void)
     }
 }
 
+/* ------------------------------------------------------------------------- */
+/* version (...) / static if (...) - D-style compile-time conditionals.
+   As in D, neither construct introduces a scope. */
+
+/* Save one unbraced statement/declaration (up to ';' at depth 0). */
+static void dmm_save_stmt(TokenString **ts)
+{
+    int level = 0;
+    *ts = tok_str_alloc();
+    while (1) {
+        int t = tok;
+        if (level == 0 && (t == ';' || t == '}' || t == TOK_EOF))
+            break;
+        tok_str_add_tok(*ts);
+        next();
+        if (t == '{' || t == '(' || t == '[')
+            level++;
+        else if (t == '}' || t == ')' || t == ']')
+            level--;
+    }
+}
+
+/* Parse (parse=1) or skip (parse=0) one conditional branch. */
+static void dmm_cond_branch(int l, int parse)
+{
+    if (!parse) {
+        skip_or_save_block(NULL);
+        if (tok == ';')
+            next();
+        return;
+    }
+    {
+        TokenString *ts = tok_str_alloc();
+        int after_tok;
+        CValue after_tokc;
+
+        if (tok == '{') {
+            /* Save the interior tokens up to the matching '}'. */
+            int level = 0;
+            next();
+            while (1) {
+                if (level == 0 && tok == '}')
+                    break;
+                if (tok == TOK_EOF)
+                    tcc_error("unexpected end of file in conditional");
+                tok_str_add_tok(ts);
+                if (tok == '{')
+                    level++;
+                else if (tok == '}')
+                    level--;
+                next();
+            }
+            next(); /* consume '}' */
+        } else {
+            dmm_save_stmt(&ts);
+            skip(';');
+            tok_str_add(ts, ';');
+        }
+        tok_str_add(ts, TOK_EOF);
+        after_tok = tok;
+        after_tokc = tokc;
+
+        begin_macro(ts, 0);
+        next();
+        while (tok != TOK_EOF) {
+            decl(l);
+            if (tok != TOK_EOF)
+                block(0);
+        }
+        end_macro();
+        tok = after_tok;
+        tokc = after_tokc;
+        tok_str_free(ts);
+    }
+}
+
+/* tok is TOK_VERSION. */
+static void dmm_parse_version(int l)
+{
+    int val, r;
+    const char *name;
+
+    next();
+    if (tok == '=') {
+        next();
+        if (tok < TOK_UIDENT)
+            expect("version identifier");
+        dmm_version_set(tcc_state, get_tok_str(tok, NULL), 1);
+        next();
+        skip(';');
+        return;
+    }
+    skip('(');
+    if (tok < TOK_UIDENT)
+        expect("version identifier");
+    name = get_tok_str(tok, NULL);
+    r = dmm_version_check(tcc_state, name);
+    if (r < 0)
+        tcc_error("version identifier '%s' is not defined", name);
+    val = r;
+    next();
+    skip(')');
+    dmm_cond_branch(l, val);
+    if (tok == TOK_ELSE) {
+        next();
+        dmm_cond_branch(l, !val);
+    }
+}
+
+/* 'static' was consumed; tok is TOK_IF. */
+static void dmm_parse_static_if(int l)
+{
+    int val;
+
+    next();
+    skip('(');
+    val = expr_const();
+    skip(')');
+    dmm_cond_branch(l, val);
+    if (tok == TOK_ELSE) {
+        next();
+        dmm_cond_branch(l, !val);
+    }
+}
+
 static void block(int flags)
 {
     int a, b, c, d, e, t;
@@ -9938,7 +10167,11 @@ again:
     if (debug_modes)
         tcc_tcov_check_line (tcc_state, 0), tcc_tcov_block_begin (tcc_state);
 
-    if (t == TOK_IF) {
+    if (t == TOK_VERSION && is_d_lang_current(tcc_state)) {
+        dmm_parse_version(VT_LOCAL);
+    } else if (t == TOK_STATIC && is_d_lang_current(tcc_state) && tok == TOK_IF) {
+        dmm_parse_static_if(VT_LOCAL);
+    } else if (t == TOK_IF) {
         int line_num = file->line_num;
         if (tcc_state->trace_yaml && !nocode_wanted) {
             g_trace_var_count = 0;
@@ -11628,6 +11861,7 @@ static void gen_function(Sym *sym)
     Sym *func_local_base; /* do not pop caller's locals (needed for nested/lambda gen) */
 
     cur_scope = root_scope = &f;
+    moved_reset();
     nocode_wanted = 0;
     current_function_sym = sym;
     func_local_base = local_stack;
@@ -11706,6 +11940,7 @@ static void gen_function(Sym *sym)
     tcc_debug_end_scope(NULL, !func_var);
     tcc_debug_prolog_epilog(tcc_state, 1);
     gfunc_epilog();
+    moved_reset();
 
     /* end of function */
     tcc_debug_funcend(tcc_state, ind - func_ind);
@@ -11879,6 +12114,21 @@ static int decl(int l)
     ElfSym *esym;
 
     while (1) {
+        if (is_d_lang_current(tcc_state)) {
+            if (tok == TOK_VERSION) {
+                dmm_parse_version(l);
+                continue;
+            }
+            if (tok == TOK_STATIC) {
+                next();
+                if (tok == TOK_IF) {
+                    dmm_parse_static_if(l);
+                    continue;
+                }
+                unget_tok(TOK_STATIC);
+            }
+        }
+
         if (tok == TOK_MODULE) {
             next();
             while (tok >= TOK_IDENT || tok == '.') {

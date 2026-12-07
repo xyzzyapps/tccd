@@ -1,7 +1,7 @@
 # DMM Language Specification
 
 **Version:** 0.9.28rc  
-**Tests:** `python scripts/run_ported_tests.py` (`000`–`093`)  
+**Tests:** `python scripts/run_ported_tests.py` (`000`–`096`)  
 **Kept alongside this spec:** [TUTORIAL.md](TUTORIAL.md), [dmm_grammar.ebnf](dmm_grammar.ebnf), [CodingStyle](CodingStyle)
 
 This is the language spec and feature audit. Dialect syntax is gated on `.dmm` / `.rfc`; `.c` stays C.
@@ -64,7 +64,7 @@ Vs standard D: no `version` / `static if`; no `.d` activation; array init uses `
 | `auto x = e` | **Works** | `093` |
 | `T?` nullable | **Works** | `.value`, `!`; `080` |
 | `fnptr` | **Works** | `081` |
-| `move T*` | **Works** | `087` |
+| `move T*` | **Works** | transfer; use-after-move warnings; `087`, `096` |
 | `shared T*` | **Partial** | lexical warnings; `076` |
 | `atomic` / `thread_local` / `alignas` / `alignof` | **Recognized** | |
 | `class` | **Works** | synonym for `struct`; `092` |
@@ -82,6 +82,7 @@ Vs standard D: no `version` / `static if`; no `.d` activation; array init uses `
 | Typed `lambda (T x) => …` | **Works** | `075_test_lambda` |
 | Enum switch exhaustiveness | **Works** | `076` |
 | Optional `;` after `struct`/`enum` `}` | **Works** | `060` |
+| `version (X)` / `static if (expr)` | **Works** | no scope; `094`, `095` |
 
 ### Methods & operators
 
@@ -102,11 +103,12 @@ Vs standard D: no `version` / `static if`; no `.d` activation; array init uses `
 | `-json-errors` | **Works** | |
 | `-trace` | **Works** | `078` |
 | `-check-leaks` | **Works** | `079` |
+| DLL search beyond CWD | **Works** | exe dir + `PATH` (PE) |
 | CMake x86_64 / i386 / arm / arm64 | **Works** | WIN32 / ELF / MACHO |
 
 ### Not implemented
 
-Full D/Phobos/GC, `foreach`, `version` / `static if`, templates/CTFE, ARC, auto-deref `this`, use-after-move warnings, DLL search beyond CWD, labeled break/continue, string `switch`, `>>>`, `~` concat, `.sizeof` / `.offsetof` / `.max`, `extern(C)` blocks, ELF IAT-style undeclared `.so` (dlsym only).
+Full D/Phobos/GC, `foreach`, templates/CTFE, ARC, auto-deref `this`, labeled break/continue, string `switch`, `>>>`, `~` concat, `.sizeof` / `.offsetof` / `.max`, `extern(C)` blocks, ELF IAT-style undeclared `.so` (dlsym only).
 
 ---
 
@@ -138,6 +140,9 @@ defer stmt;
 assert(cond[, "msg"]);
 move T* p;  q = move p;
 refined int Pos where (this > 0);
+version (Windows) { ... } else { ... }
+version = my_feature;
+static if (sizeof(int) == 4) { ... }
 ```
 
 Colon-call vs labels / `?:` / `case 1:`: only when the receiver is a struct or pointer-to-struct. Statement-start `ident:` is a label unless `ident` is a live struct variable.
@@ -220,7 +225,7 @@ Slice lexer: `parse_num` must not swallow `..` (`0..3`). Anonymous slice structs
 
 ```
 python scripts/run_ported_tests.py
-# 91 passed (000–093; skip 059/064/066/067 examples)
+# 94 passed (000–096; skip 059/064/066/067 examples)
 ```
 
 | Tests | Area |
@@ -233,3 +238,4 @@ python scripts/run_ported_tests.py
 | `081`–`088` | fnptr interface, methods, operators, nested, move |
 | `089`–`090` | refined, assign-ref (`.rfc`) |
 | `091`–`093` | colon UFCS, class/`::`, builtins |
+| `094`–`096` | `version`, `static if`, move warnings |

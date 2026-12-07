@@ -1,0 +1,33 @@
+/* version conditionals */
+import core.stdc.stdio;
+
+version = my_feature;
+
+version (my_feature) {
+    const int FEATURE = 1;
+} else {
+    const int FEATURE = 0;
+}
+
+version (none) {
+    const int NEVER = 1;
+} else {
+    const int NEVER = 0;
+}
+
+version (all) {
+    const int ALWAYS = 1;
+}
+
+int main() {
+    version (my_feature) {
+        printf("feature on\n");
+        version (all) {
+            printf("nested on\n");
+        }
+    } else {
+        printf("feature off\n");
+    }
+    printf("FEATURE=%d NEVER=%d ALWAYS=%d\n", FEATURE, NEVER, ALWAYS);
+    return 0;
+}

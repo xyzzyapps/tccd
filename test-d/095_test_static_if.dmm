@@ -1,0 +1,33 @@
+/* static if: declarations and statements */
+import core.stdc.stdio;
+
+struct S { int x; };
+enum { N = 4 };
+
+static if (sizeof(int) == 4) {
+    const int INT4 = 1;
+} else {
+    const int INT4 = 0;
+}
+
+static if (__has_member(S, x)) {
+    const int HAS_X = 1;
+} else {
+    const int HAS_X = 0;
+}
+
+static if (N > 3) {
+    struct Big { int[8] data; };
+}
+
+int main() {
+    static if (1) {
+        printf("stmt yes\n");
+    } else {
+        printf("stmt no\n");
+    }
+    static if (sizeof(long long) == 8)
+        printf("unbraced yes\n");
+    printf("INT4=%d HAS_X=%d sizeofBig=%d\n", INT4, HAS_X, sizeof(Big));
+    return 0;
+}

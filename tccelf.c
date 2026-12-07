@@ -1149,18 +1149,65 @@ void *dmm_resolve_dynamic_symbol(const char *name) {
         }
     }
 
-    /* Scan the current directory for any *.dll that exports the symbol */
+    /* Scan for any *.dll that exports the symbol: current dir, then the
+       executable's dir, then PATH entries. */
     {
-        WIN32_FIND_DATAA findData;
-        HANDLE hFind = FindFirstFileA("*.dll", &findData);
-        if (hFind != INVALID_HANDLE_VALUE) {
+        char exe_path[1024];
+        char exe_dir[1024];
+        char path_env[4096];
+        DWORD n;
+        char *p, *q;
+        int i;
+        const char *dirs[3 + 64];
+        int nb_dirs = 0;
+        static char path_dirs[4096]; /* copy so the split stays valid */
+
+        dirs[nb_dirs++] = ".";
+        n = GetModuleFileNameA(NULL, exe_path, sizeof exe_path);
+        if (n > 0 && n < sizeof exe_path) {
+            p = strrchr(exe_path, '\\');
+            if (p) {
+                *p = 0;
+                pstrcpy(exe_dir, sizeof exe_dir, exe_path);
+                dirs[nb_dirs++] = exe_dir;
+            }
+        }
+        n = GetEnvironmentVariableA("PATH", path_env, sizeof path_env);
+        if (n > 0 && n < sizeof path_env) {
+            pstrcpy(path_dirs, sizeof path_dirs, path_env);
+            p = path_dirs;
+            while (*p && nb_dirs < (int)(sizeof dirs / sizeof dirs[0])) {
+                q = strchr(p, ';');
+                if (q)
+                    *q = 0;
+                if (*p)
+                    dirs[nb_dirs++] = p;
+                if (!q)
+                    break;
+                p = q + 1;
+            }
+        }
+        for (i = 0; i < nb_dirs; i++) {
+            WIN32_FIND_DATAA findData;
+            char pattern[1200];
+            HANDLE hFind;
+            if (i > 0 && !strcmp(dirs[i], dirs[0]))
+                continue;
+            snprintf(pattern, sizeof pattern, "%s\\*.dll", dirs[i]);
+            hFind = FindFirstFileA(pattern, &findData);
+            if (hFind == INVALID_HANDLE_VALUE)
+                continue;
             do {
-                HMODULE hLib = LoadLibraryA(findData.cFileName);
+                char full[1200];
+                HMODULE hLib;
+                snprintf(full, sizeof full, "%s\\%s", dirs[i], findData.cFileName);
+                if (!pe_dll_has_export(full, real_name))
+                    continue;
+                hLib = LoadLibraryA(full);
                 if (hLib) {
                     addr = (void *)GetProcAddress(hLib, real_name);
                     if (addr) {
-                        pstrcpy(dmm_last_resolved_dll, sizeof dmm_last_resolved_dll,
-                                findData.cFileName);
+                        pstrcpy(dmm_last_resolved_dll, sizeof dmm_last_resolved_dll, full);
                         FindClose(hFind);
                         return addr;
                     }

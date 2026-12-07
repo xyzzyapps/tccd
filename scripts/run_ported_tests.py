@@ -129,6 +129,9 @@ core_tests = [
     "091_test_colon_method",
     "092_test_class_scope",
     "093_test_builtins",
+    "094_test_version",
+    "095_test_static_if",
+    "096_test_move_warnings",
 ]
 
 
@@ -188,7 +191,19 @@ for test in core_tests:
                              cwd=tcc_cwd, env=test_env)
         stdout = normalize_output(res.stdout)
         stderr = res.stderr.strip()
-        
+
+        # Optional <test>.expect-warnings: compare warning messages only
+        warn_expect_file = os.path.join(expect_dir, test + ".expect-warnings")
+        expected_warnings = None
+        if os.path.exists(warn_expect_file):
+            with open(warn_expect_file, "r", encoding="utf-8-sig") as f:
+                expected_warnings = [line.strip() for line in f if line.strip()]
+        actual_warnings = []
+        for line in res.stderr.splitlines():
+            i = line.find("warning:")
+            if i >= 0:
+                actual_warnings.append(line[i + len("warning:"):].strip())
+
         if res.returncode != 0:
             print(f"[-] {test}: Compile/Run failed with code {res.returncode}")
             print(f"    Stderr: {stderr}")
@@ -200,6 +215,11 @@ for test in core_tests:
             print("--- Actual ---")
             print(stdout)
             failed_tests.append((test, "Output mismatch"))
+        elif expected_warnings is not None and actual_warnings != expected_warnings:
+            print(f"[-] {test}: Warning Mismatch")
+            print(f"--- Expected warnings ---\n{expected_warnings}")
+            print(f"--- Actual warnings ---\n{actual_warnings}")
+            failed_tests.append((test, "Warning mismatch"))
         else:
             print(f"[+] {test}: PASSED")
             passed_tests.append(test)

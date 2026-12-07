@@ -1,0 +1,12 @@
+/* move linearity warnings: use-after-move and double move */
+int main() {
+    int v = 7;
+    int* p = &v;
+    int* q = move p;    /* p moved */
+    int a = p == null;  /* warn: use of moved value */
+    int* r = move p;    /* warn: move of moved value */
+    p = &v;             /* reassigned: clears the mark */
+    int b = p != null;  /* no warning */
+    a = a + b + (q != null) + (r != null);
+    return 0;
+}

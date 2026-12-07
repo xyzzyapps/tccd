@@ -16,6 +16,7 @@ Language spec: [doc/SPEC.md](doc/SPEC.md) · Grammar: [doc/dmm_grammar.ebnf](doc
 - `defer`, `assert`, nested functions, typed `lambda`, `=>` shorthand
 - `pointer`, `string`, `null`, `auto`, `T?`, `move T*`, refined types (`.rfc`)
 - `export`, undeclared dynamic symbols, `-trace`, `-check-leaks`
+- `version (X)` / `static if (expr)`, `-version=Name`, move-linearity warnings
 
 ## Build and run
 
