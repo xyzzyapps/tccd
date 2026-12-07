@@ -11888,18 +11888,6 @@ static int decl(int l)
             continue;
         }
 
-        /* Check for multiple comma-separated declarations on one line */
-        if (is_d_lang_current(tcc_state) && tok == ',') {
-            /* Simple heuristic: check if we're in a struct/enum context */
-            Sym *scope_sym = cur_scope && cur_scope->cl.s ? cur_scope->cl.s : NULL;
-            int in_struct_or_enum = scope_sym && (scope_sym->type.t & (VT_STRUCT | VT_ENUM));
-            
-            /* Only allow commas in struct/enum members */
-            if (!in_struct_or_enum) {
-                tcc_error("multiple declarations on one line are not allowed");
-            }
-        }
-
         /* refined T Name where (predicate); */
         if (is_d_lang_current(tcc_state) && tok == TOK_REFINED) {
             CType rbase;

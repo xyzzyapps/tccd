@@ -20,7 +20,7 @@ This is the language spec and feature audit. Dialect syntax is gated on `.dmm` /
 
 `#` preprocessor directives are a compile error in dialect files. Use `import pkg.name;` → `import/pkg/name.dmm` (idempotent).
 
-Vs standard D: no `version` / `static if`; no `.d` activation; one declaration per line; array init uses `{ }` not `[ ]`; pointer members use `->` not auto-deref `.`; `sizeof(x)` not `x.sizeof`; no `extern(C)` blocks (C ABI is default).
+Vs standard D: no `version` / `static if`; no `.d` activation; array init uses `{ }` not `[ ]`; pointer members use `->` not auto-deref `.`; `sizeof(x)` not `x.sizeof`; no `extern(C)` blocks (C ABI is default).
 
 ---
 
@@ -82,7 +82,6 @@ Vs standard D: no `version` / `static if`; no `.d` activation; one declaration p
 | Typed `lambda (T x) => …` | **Works** | `075_test_lambda` |
 | Enum switch exhaustiveness | **Works** | `076` |
 | Optional `;` after `struct`/`enum` `}` | **Works** | `060` |
-| One decl per statement | **Required** | no `int a, b;` |
 
 ### Methods & operators
 
@@ -152,7 +151,6 @@ Colon-call vs labels / `?:` / `case 1:`: only when the receiver is a struct or p
 | Extension | `.d` | `.dmm` / `.rfc` |
 | Pointer members | `p.x` auto-deref | `p->x` |
 | Array literals | `[1,2,3]` | `{1,2,3}` |
-| Multi decl | `int[4] A, B;` | one per line |
 | Methods `this` | instance, `this.field` | `Struct*`, `this->field` |
 | Nested fn | free capture | hoist + frame; capture before def |
 | Constants | `enum int N = 4;` | `enum { N = 4 };` |

@@ -1,11 +1,12 @@
 import os
 import subprocess
 import re
+import shutil
+import tempfile
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 expect_dir = os.path.join(_ROOT, "test-d", "expect")
 d_tests_dir = os.path.join(_ROOT, "test-d")
-tcc_cwd = _ROOT
 
 def _find_dmm():
     names = ["dmm.exe", "dmm"]
@@ -22,6 +23,19 @@ def _find_dmm():
     return os.path.join(_ROOT, "build", "Release", "dmm.exe")
 
 tcc_exe = _find_dmm()
+
+if not os.path.isfile(tcc_exe):
+    raise SystemExit(
+        f"dmm executable not found at {tcc_exe}; build it first: "
+        "cmake --build build --config Release"
+    )
+
+# Run tests in an isolated scratch directory: some tests write files
+# (078 writes trace.yaml, 033 writes test-d/expect/fred.txt) and must not
+# dirty the source tree. DMMROOT lets the compiler locate import/.
+tcc_cwd = tempfile.mkdtemp(prefix="dmm-tests-")
+os.makedirs(os.path.join(tcc_cwd, "test-d", "expect"), exist_ok=True)
+test_env = dict(os.environ, DMMROOT=_ROOT)
 
 core_tests = [
     "000_assignment",
@@ -170,7 +184,8 @@ for test in core_tests:
         cmd += ["arg1", "arg2", "arg3", "arg4", "arg5"]
         
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=5, cwd=tcc_cwd)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=5,
+                             cwd=tcc_cwd, env=test_env)
         stdout = normalize_output(res.stdout)
         stderr = res.stderr.strip()
         
@@ -204,3 +219,5 @@ if failed_tests:
         print(f" - {test}: {err}")
 else:
     print("All tests verified successfully!")
+
+shutil.rmtree(tcc_cwd, ignore_errors=True)
