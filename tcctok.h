@@ -79,6 +79,8 @@
      DEF(TOK_TYPEOF1, "typeof")
      DEF(TOK_TYPEOF2, "__typeof")
      DEF(TOK_TYPEOF3, "__typeof__")
+     DEF(TOK_TYPEOF_UNQUAL1, "typeof_unqual")
+     DEF(TOK_TYPEOF_UNQUAL2, "__typeof_unqual__")
      DEF(TOK_LABEL, "__label__")
      DEF(TOK_DEFER, "defer")
      DEF(TOK_FUNCTION, "fnptr")
@@ -328,9 +330,15 @@
 
 #if defined TCC_TARGET_PE
      DEF(TOK___chkstk, "__chkstk")
+     DEF(TOK___tls_index, "__tls_index")
 #endif
 #if defined TCC_TARGET_ARM64
      DEF(TOK___arm64_clear_cache, "__arm64_clear_cache")
+#endif
+#ifdef TCC_TARGET_RISCV64
+     DEF(TOK___riscv64_clear_cache, "__riscv64_clear_cache")
+#endif
+#if defined TCC_TARGET_ARM64 || defined TCC_TARGET_RISCV64
      DEF(TOK___addtf3, "__addtf3")
      DEF(TOK___subtf3, "__subtf3")
      DEF(TOK___multf3, "__multf3")

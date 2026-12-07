@@ -20,7 +20,10 @@
 
 ## Questions / deferred
 
-- [ ] Merge latest upstream TinyCC changes (needs manual port: no shared git history)
+- [x] Merge latest upstream TinyCC changes (base `601a0882` 2026-05-15 → `79ba9908`)
+  - [x] identified base by blob-matching untouched files
+  - [x] 3-way merge per file; 5 conflict hunks resolved by hand
+  - [x] skipped: riscv64 target (not in fork), upstream Makefile/configure/docs, upstream tests2 suite
 - [ ] Preprocessor-free goal: document what remains
 - [ ] Item 9 (labeled break/continue): user does not care now
 - [ ] Item 4 (Zig-like generics): declined for now

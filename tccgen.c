@@ -786,6 +786,8 @@ static void block(int flags);
 static void gen_cast(CType *type);
 static void gen_cast_s(int t);
 static inline CType *pointed_type(CType *type);
+static int type_qualifiers(CType *type);
+static void parse_btype_qualify(CType *type, int qualifiers);
 static int is_compatible_types(CType *type1, CType *type2);
 static int parse_btype(CType *type, AttributeDef *ad, int ignore_label);
 static CType *type_decl(CType *type, AttributeDef *ad, int *v, int td);
@@ -1538,7 +1540,7 @@ ST_FUNC void label_pop(Sym **ptop, Sym *slast, int keep)
             if (s->c) {
                 /* define corresponding symbol. A size of
                    1 is put. */
-                put_extern_sym(s, cur_text_section, s->jnext, 1);
+                put_extern_sym(s, cur_text_section, s->jind, 1);
             }
         }
         /* remove label */
@@ -3909,7 +3911,7 @@ static void type_to_str(char *buf, int buf_size,
             pstrcat(buf1, sizeof(buf1), varstr);
             pstrcat(buf1, sizeof(buf1), ")");
         }
-        pstrcat(buf1, buf_size, "(");
+        pstrcat(buf1, sizeof(buf1), "(");
         sa = s->next;
         while (sa != NULL) {
             char buf2[256];
@@ -3936,9 +3938,9 @@ static void type_to_str(char *buf, int buf_size,
         }
         pstrcpy(buf1, sizeof(buf1), "*");
         if (t & VT_CONSTANT)
-            pstrcat(buf1, buf_size, "const ");
+            pstrcat(buf1, sizeof(buf1), "const ");
         if (t & VT_VOLATILE)
-            pstrcat(buf1, buf_size, "volatile ");
+            pstrcat(buf1, sizeof(buf1), "volatile ");
         if (varstr)
             pstrcat(buf1, sizeof(buf1), varstr);
         type_to_str(buf, buf_size, &s->type, buf1);
@@ -3982,7 +3984,7 @@ static inline int is_null_pointer(SValue *p)
         ((p->type.t & VT_BTYPE) == VT_PTR &&
          (PTR_SIZE == 4 ? (uint32_t)p->c.i == 0 : p->c.i == 0) &&
          ((pointed_type(&p->type)->t & VT_BTYPE) == VT_VOID) &&
-         0 == (pointed_type(&p->type)->t & (VT_CONSTANT | VT_VOLATILE))
+         0 == (pointed_type(&p->type)->t & VT_QUAL)
          );
 }
 
@@ -4073,8 +4075,8 @@ static int compare_types(CType *type1, CType *type2, int unqualified)
     t2 = type2->t & VT_TYPE;
     if (unqualified) {
         /* strip qualifiers before comparing */
-        t1 &= ~(VT_CONSTANT | VT_VOLATILE);
-        t2 &= ~(VT_CONSTANT | VT_VOLATILE);
+        t1 &= ~VT_QUAL;
+        t2 &= ~VT_QUAL;
     }
 
     /* Default Vs explicit signedness only matters for char */
@@ -4083,14 +4085,17 @@ static int compare_types(CType *type1, CType *type2, int unqualified)
         t2 &= ~VT_DEFSIGN;
     }
     /* XXX: bitfields ? */
+    if ((t1 & VT_ARRAY_MASK) && (t2 & VT_ARRAY_MASK)) {
+        if ((t1 ^ t2) & ~VT_ARRAY_MASK)
+            return 0;
+        /* Only fixed bounds are stored as element counts. */
+        if ((t1 & t2 & VT_ARRAY) && type1->ref->c >= 0 && type2->ref->c >= 0
+            && type1->ref->c != type2->ref->c)
+            return 0;
+        return compare_types(pointed_type(type1), pointed_type(type2), unqualified);
+    }
     if (t1 != t2)
         return 0;
-
-    if ((t1 & VT_ARRAY)
-        && !(type1->ref->c < 0
-          || type2->ref->c < 0
-          || type1->ref->c == type2->ref->c))
-            return 0;
 
     /* test more complicated cases */
     bt1 = t1 & VT_BTYPE;
@@ -4114,6 +4119,43 @@ static int compare_types(CType *type1, CType *type2, int unqualified)
     } else {
         return 1;
     }
+}
+
+/* A known constant bound takes precedence over a VLA bound, and both
+   take precedence over an unknown bound. */
+static int array_bound_rank(CType *type)
+{
+    if (type->t & VT_VLA)
+        return 1;
+    return type->ref->c < 0 ? 0 : 2;
+}
+
+/* Combine bounds along compatible pointer and array types. Each level
+   may get its bound from a different operand. */
+static CType *composite_array_bounds(CType *ret, CType *a, CType *b)
+{
+    CType ct, *e;
+
+    if (a->ref == b->ref
+        || (a->t & VT_BTYPE) != VT_PTR
+        || (b->t & VT_BTYPE) != VT_PTR
+        ) {
+        *ret = *b;
+        return ret;
+    }
+
+    if ((a->t & VT_ARRAY_MASK) && (b->t & VT_ARRAY_MASK)
+        && array_bound_rank(a) > array_bound_rank(b)) {
+        CType *tmp = a;
+        a = b;
+        b = tmp;
+    }
+
+    *ret = *b;
+    e = composite_array_bounds(&ct, pointed_type(a), pointed_type(b));
+    if (e->t != b->ref->type.t || e->ref != b->ref->type.ref)
+        ret->ref = sym_push(SYM_FIELD, e, 0, b->ref->c);
+    return ret;
 }
 
 #define CMP_OP 'C'
@@ -4167,9 +4209,9 @@ static int combine_types(CType *dest, SValue *op1, SValue *op2, int op)
             CType *pt2 = pointed_type(type2);
             int pbt1 = pt1->t & VT_BTYPE;
             int pbt2 = pt2->t & VT_BTYPE;
-            int newquals, copied = 0;
-            if (pbt1 != VT_VOID && pbt2 != VT_VOID
-                && !compare_types(pt1, pt2, 1/*unqualif*/)) {
+            int compatible = pbt1 != VT_VOID && pbt2 != VT_VOID
+                && compare_types(pt1, pt2, 1/*unqualif*/);
+            if (pbt1 != VT_VOID && pbt2 != VT_VOID && !compatible) {
                 if (op != '?' && op != CMP_OP)
                   ret = 0;
                 else
@@ -4179,36 +4221,22 @@ static int combine_types(CType *dest, SValue *op1, SValue *op2, int op)
                      : "pointer type mismatch in comparison('%s' and '%s')");
             }
             if (op == '?') {
-                /* pointers to void get preferred, otherwise the
-                   pointed to types minus qualifs should be compatible */
+                CType *pt, ct; int quals;
+
+                quals = type_qualifiers(pt1) | type_qualifiers(pt2);
                 type = *((pbt1 == VT_VOID) ? type1 : type2);
-                /* combine qualifs */
-                newquals = ((pt1->t | pt2->t) & (VT_CONSTANT | VT_VOLATILE));
-                if ((~pointed_type(&type)->t & (VT_CONSTANT | VT_VOLATILE))
-                    & newquals)
-                  {
-                    /* copy the pointer target symbol */
-                    type.ref = sym_push(SYM_FIELD, &type.ref->type,
-                                        0, type.ref->c);
-                    copied = 1;
-                    pointed_type(&type)->t |= newquals;
-                  }
-                /* pointers to incomplete arrays get converted to
-                   pointers to completed ones if possible */
-                if (pt1->t & VT_ARRAY
-                    && pt2->t & VT_ARRAY
-                    && pointed_type(&type)->ref->c < 0
-                    && (pt1->ref->c > 0 || pt2->ref->c > 0))
-                  {
-                    if (!copied)
-                      type.ref = sym_push(SYM_FIELD, &type.ref->type,
-                                          0, type.ref->c);
-                    pointed_type(&type)->ref =
-                        sym_push(SYM_FIELD, &pointed_type(&type)->ref->type,
-                                 0, pointed_type(&type)->ref->c);
-                    pointed_type(&type)->ref->c =
-                        0 < pt1->ref->c ? pt1->ref->c : pt2->ref->c;
-                  }
+
+                if (compatible)
+                    pt = composite_array_bounds(&ct, pt1, pt2);
+                else
+                    pt = pointed_type(&type);
+
+                if (quals & ~type_qualifiers(pt))
+                    parse_btype_qualify(pt, quals);
+
+                if (pt->t != type.ref->type.t
+                 || pt->ref != type.ref->type.ref)
+                    type.ref = sym_push(SYM_FIELD, pt, 0, type.ref->c);
             }
         }
         if (op == CMP_OP)
@@ -4521,6 +4549,8 @@ again:
         dbt_bt = dbt & VT_BTYPE;
         sbt_bt = sbt & VT_BTYPE;
         if (dbt_bt == VT_VOID) {
+            /* do not confuse backends with VT_VOID in registers */
+            vpop(), vpushi(0);
             goto done;
         }
         if (sbt_bt == VT_VOID) {
@@ -4528,6 +4558,8 @@ error:
             cast_error(&vtop->type, type);
         }
 
+        if (df && !sf && !is_integer_btype(sbt_bt))
+            goto error;
         c = (vtop->r & (VT_VALMASK | VT_LVAL | VT_SYM)) == VT_CONST;
         if (c) {
             /* constant case: we can do it now */
@@ -4726,7 +4758,7 @@ error:
     }
 done:
     vtop->type = *type;
-    vtop->type.t &= ~ ( VT_CONSTANT | VT_VOLATILE | VT_ARRAY );
+    vtop->type.t &= ~ ( VT_QUAL | VT_ARRAY | VT_TLS );
 }
 
 /* return type size as known at compile time. Put alignment at 'a' */
@@ -4807,6 +4839,24 @@ static inline CType *pointed_type(CType *type)
     return &type->ref->type;
 }
 
+/* Copy shared array nodes before changing the element qualifiers. */
+static CType *copy_type_refs(CType *type)
+{
+    while (type->t & VT_ARRAY_MASK) {
+        type->ref = sym_push(SYM_FIELD, &type->ref->type, 0, type->ref->c);
+        type = pointed_type(type);
+    }
+    return type;
+}
+
+/* Array qualifiers are represented on the element type. */
+static int type_qualifiers(CType *type)
+{
+    while (type->t & VT_ARRAY_MASK)
+        type = pointed_type(type);
+    return type->t & VT_QUAL;
+}
+
 /* modify type so that its it is a pointer to type. */
 ST_FUNC void mk_pointer(CType *type)
 {
@@ -4839,6 +4889,22 @@ static void cast_error(CType *st, CType *dt)
     type_incompatibility_error(st, dt, "cannot convert '%s' to '%s'");
 }
 
+static int has_const_member(CType *type)
+{
+    Sym *s, *f;
+    if (type->t & VT_ARRAY)
+        return has_const_member(pointed_type(type));
+    if ((type->t & VT_BTYPE) != VT_STRUCT)
+        return 0;
+    s = type->ref;
+    for (f = s->next; f; f = f->next) {
+        if ((type_qualifiers(&f->type) & VT_CONSTANT)
+            || has_const_member(&f->type))
+            return 1;
+    }
+    return 0;
+}
+
 /* verify type compatibility to store vtop in 'dt' type */
 static void verify_assign_cast(CType *dt)
 {
@@ -4848,8 +4914,11 @@ static void verify_assign_cast(CType *dt)
     st = &vtop->type; /* source type */
     dbt = dt->t & VT_BTYPE;
     sbt = st->t & VT_BTYPE;
-    if (dt->t & VT_CONSTANT)
+    if ((dt->t & VT_CONSTANT)
+        || (dbt == VT_STRUCT && has_const_member(dt))
+        )
         tcc_warning("assignment of read-only location");
+
     switch(dbt) {
     case VT_VOID:
         if (sbt != dbt)
@@ -4875,8 +4944,7 @@ static void verify_assign_cast(CType *dt)
         if (is_compatible_types(type1, type2))
             break;
         for (qualwarn = lvl = 0;; ++lvl) {
-            if (((type2->t & VT_CONSTANT) && !(type1->t & VT_CONSTANT)) ||
-                ((type2->t & VT_VOLATILE) && !(type1->t & VT_VOLATILE)))
+            if ((type2->t & ~type1->t) & VT_QUAL)
                 qualwarn = 1;
             dbt = type1->t & (VT_BTYPE|VT_LONG);
             sbt = type2->t & (VT_BTYPE|VT_LONG);
@@ -4913,6 +4981,13 @@ static void verify_assign_cast(CType *dt)
         } else if (sbt == VT_STRUCT) {
             goto case_VT_STRUCT;
         }
+        /* XXX: more tests */
+        break;
+    case VT_FLOAT:
+    case VT_DOUBLE:
+    case VT_LDOUBLE:
+        if (sbt == VT_PTR || sbt == VT_FUNC)
+            goto error;
         /* XXX: more tests */
         break;
     case VT_STRUCT:
@@ -5281,7 +5356,9 @@ redo:
         case TOK_SECTION2:
             skip('(');
 	    astr = parse_mult_str("section name")->data;
+            n = tcc_state->nb_sections;
             ad->section = find_section(tcc_state, astr);
+            ad->new_section = n < tcc_state->nb_sections;
             skip(')');
             break;
         case TOK_ALIAS1:
@@ -6489,10 +6566,7 @@ static void sym_to_attr(AttributeDef *ad, Sym *s)
    are added to the element type, copied because it could be a typedef. */
 static void parse_btype_qualify(CType *type, int qualifiers)
 {
-    while (type->t & VT_ARRAY) {
-        type->ref = sym_push(SYM_FIELD, &type->ref->type, 0, type->ref->c);
-        type = &type->ref->type;
-    }
+    type = copy_type_refs(type);
     type->t |= qualifiers;
 }
 
@@ -6750,12 +6824,19 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label)
                 t = (t & ~(VT_BTYPE|VT_LONG)) | u;
             }
             continue;
-            /* GNUC typeof */
         case TOK_TYPEOF1:
         case TOK_TYPEOF2:
         case TOK_TYPEOF3:
+        case TOK_TYPEOF_UNQUAL1:
+        case TOK_TYPEOF_UNQUAL2:
+            n = tok;
             next();
             parse_expr_type(&type1);
+            if (type1.t & VT_BITFIELD)
+                tcc_error("typeof applied to a bit-field");
+            if ((n == TOK_TYPEOF_UNQUAL1 || n == TOK_TYPEOF_UNQUAL2)
+                && type_qualifiers(&type1))
+                copy_type_refs(&type1)->t &= ~VT_QUAL;
             /* remove all storage modifiers except typedef */
             type1.t &= ~(VT_STORAGE&~VT_TYPEDEF);
             if (type1.ref) {
@@ -6787,7 +6868,7 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label)
             }
 
             t &= ~(VT_BTYPE|VT_LONG);
-            u = t & ~(VT_CONSTANT | VT_VOLATILE), t ^= u;
+            u = t & ~VT_QUAL, t ^= u;
             type->t = (s->type.t & ~VT_TYPEDEF) | u;
             type->ref = s->type.ref;
             {
@@ -6932,9 +7013,6 @@ the_end:
    function pointer) */
 static inline void convert_parameter_type(CType *pt)
 {
-    /* remove const and volatile qualifiers (XXX: const could be used
-       to indicate a const function parameter */
-    pt->t &= ~(VT_CONSTANT | VT_VOLATILE);
     /* array must be transformed to pointer according to ANSI C */
     pt->t &= ~(VT_ARRAY | VT_VLA);
     if ((pt->t & VT_BTYPE) == VT_FUNC) {
@@ -7052,9 +7130,9 @@ static int post_type(CType *type, AttributeDef *ad, int storage, int td)
             /* if no parameters, then old type prototype */
             l = FUNC_OLD;
         skip(')');
-        /* NOTE: const is ignored in returned type as it has a special
-           meaning in gcc / C++ */
-        type->t &= ~VT_CONSTANT; 
+        /* A function return value has the unqualified version of its
+           declared type. */
+        type->t &= ~VT_QUAL;
         /* some ancient pre-K&R C allows a function to return an array
            and the array brackets to be put after the arguments, such 
            that "int c()[]" means something like "int[] c()" */
@@ -7090,6 +7168,7 @@ static int post_type(CType *type, AttributeDef *ad, int storage, int td)
             tcc_error("C-style array declarations are disabled; use type[size] name instead");
         }
 	int saved_nocode_wanted = nocode_wanted;
+        int array_qualifiers = 0;
         /* array definition */
         next();
         n = -1;
@@ -7099,9 +7178,15 @@ static int post_type(CType *type, AttributeDef *ad, int storage, int td)
 	       in parameter decls.  The '*' as well, and then even only
 	       in prototypes (not function defs).  */
 	    switch (tok) {
+	    case TOK_CONST1: case TOK_CONST2: case TOK_CONST3:
+		array_qualifiers |= VT_CONSTANT;
+		next();
+		continue;
+	    case TOK_VOLATILE1: case TOK_VOLATILE2: case TOK_VOLATILE3:
+		array_qualifiers |= VT_VOLATILE;
+		next();
+		continue;
 	    case TOK_RESTRICT1: case TOK_RESTRICT2: case TOK_RESTRICT3:
-	    case TOK_CONST1:
-	    case TOK_VOLATILE1:
 	    case TOK_STATIC:
 	    case '*':
 		next();
@@ -7186,6 +7271,7 @@ check:
         s = sym_push(SYM_FIELD, type, 0, n);
         type->t = (t1 ? VT_VLA : VT_ARRAY) | VT_PTR;
         type->ref = s;
+        type->t |= array_qualifiers;
 
         if (vla_array_str) {
             /* for function args, the top dimension is converted to pointer */
@@ -7343,6 +7429,9 @@ static void gfunc_param_typed(Sym *func, Sym *arg)
         /* default casting : only need to convert float to double */
         if ((vtop->type.t & VT_BTYPE) == VT_FLOAT) {
             gen_cast_s(VT_DOUBLE);
+        } else if ((vtop->type.t & VT_BTYPE) == VT_STRUCT) {
+            /* Pass the unqualified aggregate value. */
+            vtop->type.t &= ~VT_QUAL;
         } else if (vtop->type.t & VT_BITFIELD) {
             type.t = vtop->type.t & (VT_BTYPE | VT_UNSIGNED);
 	    type.ref = vtop->type.ref;
@@ -8057,9 +8146,7 @@ case TOK_SOTYPE:
         break;
     case TOK_builtin_types_compatible_p:
 	parse_builtin_params(0, "tt");
-	vtop[-1].type.t &= ~(VT_CONSTANT | VT_VOLATILE);
-	vtop[0].type.t &= ~(VT_CONSTANT | VT_VOLATILE);
-	n = is_compatible_types(&vtop[-1].type, &vtop[0].type);
+	n = compare_types(&vtop[-1].type, &vtop[0].type, 1);
 	vtop -= 2;
 	vpushi(n);
         break;
@@ -8199,8 +8286,21 @@ case TOK_SOTYPE:
         vtop->type = type;
         break;
     }
+#endif
+#ifdef TCC_TARGET_ARM64
     case TOK___arm64_clear_cache: {
 	parse_builtin_params(0, "ee");
+        gen_clear_cache();
+        vpushi(0);
+        vtop->type.t = VT_VOID;
+        break;
+    }
+#endif
+#ifdef TCC_TARGET_RISCV64
+    case TOK___riscv64_clear_cache: {
+	parse_builtin_params(0, "ee");
+	vpop();
+	vpop();
         gen_clear_cache();
         vpushi(0);
         vtop->type.t = VT_VOID;
@@ -8283,7 +8383,8 @@ case TOK_SOTYPE:
         next();
 	skip('(');
 	expr_type(&controlling_type, expr_eq);
-	convert_parameter_type (&controlling_type);
+        controlling_type.t &= ~VT_QUAL;
+	convert_parameter_type(&controlling_type);
 
         nocode_wanted = saved_nocode_wanted;
 
@@ -8634,7 +8735,7 @@ special_math_val:
                 refined_field_pending.loc = vtop->c.i;
                 vtop->type = refined_base_type(&vtop->type);
             }
-            qualifiers = vtop->type.t & (VT_CONSTANT | VT_VOLATILE);
+            qualifiers = vtop->type.t & VT_QUAL;
             test_lvalue();
             s = find_field(&vtop->type, tok, &cumofs);
             /* add field offset to pointer */
@@ -8644,7 +8745,8 @@ special_math_val:
             gen_op('+');
             /* change type to field type, and set to lvalue */
             vtop->type = s->type;
-            vtop->type.t |= qualifiers;
+            if (qualifiers)
+                parse_btype_qualify(&vtop->type, qualifiers);
             /* an array is never an lvalue */
             if (!(vtop->type.t & VT_ARRAY)) {
                 vtop->r |= VT_LVAL;
@@ -9491,6 +9593,7 @@ ST_FUNC void gexpr(void)
         } while (tok == ',');
 
         /* convert array & function to pointer */
+        vtop->type.t &= ~VT_QUAL;
         convert_parameter_type(&vtop->type);
 
         /* make builtin_constant_p((1,2)) return 0 (like on gcc) */
@@ -10854,6 +10957,7 @@ static void init_putz(init_params *p, unsigned long c, int size)
 #define DIF_SIZE_ONLY 2
 #define DIF_HAVE_ELEM 4
 #define DIF_CLEAR     8
+#define DIF_DIRTY     16
 
 /* delete relocations for specified range c ... c + size. Unfortunatly
    in very special cases, relocations may occur unordered */
@@ -10895,7 +10999,7 @@ static int decl_designator(init_params *p, CType *type, unsigned long c,
                            Sym **cur_field, int flags, int al)
 {
     Sym *s, *f;
-    int index, index_last, align, l, nb_elems, elem_size;
+    int index, index_last, align, l, nb_elems, elem_size, chain = 0;
     unsigned long corig = c;
 
     elem_size = 0;
@@ -10946,6 +11050,21 @@ static int decl_designator(init_params *p, CType *type, unsigned long c,
             c += cumofs;
         }
         cur_field = NULL;
+        if (nb_elems == 1 && (tok == '[' || tok == '.')) {
+            chain = 1;
+            break;
+        }
+    }
+    if (chain) {
+        /* more designators follow: continue in the subobject as an
+           elided list, so that following items fill it and then
+           return to the next element of this container */
+        elem_size = type_size(type, &align);
+        if (!(flags & DIF_SIZE_ONLY) && c - corig < al)
+            flags = (flags & ~DIF_CLEAR) | DIF_DIRTY;
+        decl_initializer(p, type, c, flags & ~DIF_FIRST);
+        c += elem_size;
+        return c - corig > al ? c - corig : al;
     }
     if (!cur_field) {
         if (tok == '=') {
@@ -10983,12 +11102,12 @@ static int decl_designator(init_params *p, CType *type, unsigned long c,
     /* Using designators the same element can be initialized more
        than once.  In that case we need to delete possibly already
        existing relocations. */
-    if (!(flags & DIF_SIZE_ONLY) && c - corig < al) {
+    if (!(flags & DIF_SIZE_ONLY) && (c - corig < al || (flags & DIF_DIRTY))) {
         decl_design_delrels(p->sec, c, elem_size * nb_elems);
         flags &= ~DIF_CLEAR; /* mark stack dirty too */
     }
 
-    decl_initializer(p, type, c, flags & ~DIF_FIRST);
+    decl_initializer(p, type, c, flags & ~(DIF_FIRST | DIF_DIRTY));
 
     if (!(flags & DIF_SIZE_ONLY) && nb_elems > 1) {
         Sym aref = {0};
@@ -11264,7 +11383,7 @@ static void decl_initializer(init_params *p, CType *type, unsigned long c, int f
 	/* In case of strings we have special handling for arrays, so
 	   don't consume them as initializer value (which would commit them
 	   to some anonymous symbol).  */
-	tok != TOK_LSTR && tok != TOK_STR &&
+	tok != TOK_LSTR && tok != TOK_STR && tok != '[' && tok != '.' &&
 	(!(flags & DIF_SIZE_ONLY)
             /* a struct may be initialized from a struct of same type, as in
                     struct {int x,y;} a = {1,2}, b = {3,4}, c[] = {a,b};
@@ -11406,7 +11525,7 @@ static void decl_initializer(init_params *p, CType *type, unsigned long c, int f
 
           do_init_list:
             /* zero memory once in advance */
-            if (!(flags & (DIF_CLEAR | DIF_SIZE_ONLY))) {
+            if (!(flags & (DIF_CLEAR | DIF_SIZE_ONLY | DIF_DIRTY))) {
                 init_putz(p, c, n*size1);
                 flags |= DIF_CLEAR;
             }
@@ -11438,6 +11557,11 @@ static void decl_initializer(init_params *p, CType *type, unsigned long c, int f
 		if (tok == '}')
 		    break;
 		skip(',');
+		if (no_oblock && (tok == '[' || tok == '.')) {
+		    /* designator for an enclosing container */
+		    unget_tok(',');
+		    break;
+		}
 	    }
         }
         if (!no_oblock)
@@ -11673,18 +11797,21 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
             vset(type, r, addr);
         }
     } else {
+        CType *tp = type;
+        int is_const;
+
+        while ((tp->t & (VT_BTYPE|VT_ARRAY)) == (VT_PTR|VT_ARRAY))
+            tp = &tp->ref->type;
+        is_const = tp->t & VT_CONSTANT;
+
         /* allocate symbol in corresponding section */
         sec = ad->section;
         if (!sec) {
-            CType *tp = type;
-            while ((tp->t & (VT_BTYPE|VT_ARRAY)) == (VT_PTR|VT_ARRAY))
-                tp = &tp->ref->type;
             if (type->t & VT_TLS) {
-                if (has_init)
-                    sec = tdata_section;
-                else
-                    sec = tbss_section;
-            } else if (tp->t & VT_CONSTANT) {
+                sec = find_section(tcc_state, has_init ? ".tdata" : ".tbss");
+                sec->sh_flags = SHF_ALLOC | SHF_WRITE | SHF_TLS;
+                sec->sh_type = has_init ? SHT_PROGBITS : SHT_NOBITS;
+            } else if (is_const) {
 		sec = rodata_section;
             } else if (has_init) {
 		sec = data_section;
@@ -11692,15 +11819,30 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
                     tcc_warning("rw data: %s", get_tok_str(v, 0));*/
             } else if (tcc_state->nocommon)
                 sec = bss_section;
+        } else if (ad->new_section) {
+            /* XXX: DWIM logic: set section flags according to first usage */
+            if (!is_const) {
+                sec->sh_flags |= SHF_WRITE;
+                if (!has_init)
+                    sec->sh_type = SHT_NOBITS;
+            }
+        } else if (has_init && sec->sh_type == SHT_NOBITS) {
+            sec->sh_type = SHT_PROGBITS;
+            section_realloc(sec, sec->data_offset);
+            if (sym && sym->c) {
+                /* a hack for linux kernels: symbol was already declared
+                   previously without 'has_init' on a new section */
+                addr = elfsym(sym)->st_value;
+                goto do_init;
+            }
         }
 
+#ifdef CONFIG_TCC_BCHECK
+        if (bcheck)
+            size = size + 1; /* add padding */
+#endif
         if (sec) {
 	    addr = section_add(sec, size, align);
-#ifdef CONFIG_TCC_BCHECK
-            /* add padding if bound check */
-            if (bcheck)
-                section_add(sec, 1, 1);
-#endif
         } else {
             addr = align; /* SHN_COMMON is special, symbol value is align */
 	    sec = common_section;
@@ -11730,7 +11872,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
             /* then add global bound info */
             bounds_ptr = section_ptr_add(bounds_section, 2 * sizeof(addr_t));
             bounds_ptr[0] = 0; /* relocated */
-            bounds_ptr[1] = size;
+            bounds_ptr[1] = size - 1;
         }
 #endif
     }
@@ -11765,6 +11907,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
         cur_scope->vla.loc = addr;
         cur_scope->vla.num++;
     } else if (has_init) {
+ do_init:
         p.sec = sec;
         p.sym = sym;
         decl_initializer(&p, type, addr, DIF_FIRST | (is_auto_inferred ? DIF_HAVE_ELEM : 0));
@@ -12615,11 +12758,13 @@ static int decl(int l)
                     skip_or_save_block(&fn->func_str);
                 } else {
                     /* compute text section */
-                    cur_text_section = ad.section;
-                    if (!cur_text_section)
-                        cur_text_section = text_section;
-                    else if (cur_text_section->sh_num > bss_section->sh_num)
-                        cur_text_section->sh_flags = text_section->sh_flags;
+                    cur_text_section = text_section;
+                    if (ad.section) {
+                        cur_text_section = ad.section;
+                        if (ad.new_section)
+                            ad.section->sh_flags = text_section->sh_flags;
+                        //tcc_warning("attr.section %s %04x", cur_text_section->name,  cur_text_section->sh_flags);
+                    }
                     gen_function(sym);
                 }
                 break;
