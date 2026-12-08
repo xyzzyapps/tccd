@@ -1,6 +1,6 @@
 # DMM Language Specification
 
-**Version:** 0.9.28rc  
+**Version:** 1.0  
 **Tests:** `python scripts/run_ported_tests.py` (`000`–`104`)  
 **Kept alongside this spec:** [TUTORIAL.md](TUTORIAL.md), [dmm_grammar.ebnf](dmm_grammar.ebnf), [CodingStyle](CodingStyle)
 
