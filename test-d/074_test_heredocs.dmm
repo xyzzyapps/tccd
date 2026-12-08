@@ -1,6 +1,7 @@
 /* Test file 074: Heredocs */
 
 import core.stdc.stdio;
+import core.stdc.string;
 
 void test_basic_heredoc() {
     /* Basic heredoc with q{...} */
@@ -9,7 +10,7 @@ void test_basic_heredoc() {
         With several lines
         And special characters: < > &
     };
-    assert(s1 == "This is a multi-line string\nWith several lines\nAnd special characters: < > &\n");
+    assert(!strcmp(s1, "This is a multi-line string\nWith several lines\nAnd special characters: < > &\n"));
     
     printf("test_basic_heredoc passed\n");
 }
@@ -19,13 +20,13 @@ void test_heredoc_with_delimiter() {
     string s1 = q"hello
 world
 end";
-    assert(s1 == "hello\nworld\nend\n");
+    assert(!strcmp(s1, "hello\nworld\nend\n"));
     
     /* Heredoc with q|...| */
     string s2 = q|line1
 line2
 end|;
-    assert(s2 == "line1\nline2\nend\n");
+    assert(!strcmp(s2, "line1\nline2\nend\n"));
     
     printf("test_heredoc_with_delimiter passed\n");
 }
@@ -33,10 +34,10 @@ end|;
 void test_heredoc_single_line() {
     /* Single line heredoc */
     string s1 = q{single line};
-    assert(s1 == "single line\n");
+    assert(!strcmp(s1, "single line\n"));
     
     string s2 = q"one line";
-    assert(s2 == "one line\n");
+    assert(!strcmp(s2, "one line\n"));
     
     printf("test_heredoc_single_line passed\n");
 }
@@ -45,10 +46,10 @@ void test_heredoc_empty() {
     /* Empty heredoc */
     string s1 = q{
     };
-    assert(s1 == "\n");
+    assert(!strcmp(s1, "\n"));
     
     string s2 = q"";
-    assert(s2 == "\n");
+    assert(!strcmp(s2, "\n"));
     
     printf("test_heredoc_empty passed\n");
 }
@@ -56,10 +57,10 @@ void test_heredoc_empty() {
 void test_heredoc_with_quotes() {
     /* Heredoc with quote characters */
     string s1 = q{say "hello"};
-    assert(s1 == "say \"hello\"\n");
+    assert(!strcmp(s1, "say \"hello\"\n"));
     
     string s2 = q{use 'single quotes'};
-    assert(s2 == "use 'single quotes'\n");
+    assert(!strcmp(s2, "use 'single quotes'\n"));
     
     printf("test_heredoc_with_quotes passed\n");
 }
@@ -67,10 +68,10 @@ void test_heredoc_with_quotes() {
 void test_heredoc_with_backslash() {
     /* Heredoc preserves backslashes */
     string s1 = q{path\to\file};
-    assert(s1 == "path\\to\\file\n");
+    assert(!strcmp(s1, "path\\to\\file\n"));
     
     string s2 = q{tab\there};
-    assert(s2 == "tab\\there\n");
+    assert(!strcmp(s2, "tab\\there\n"));
     
     printf("test_heredoc_with_backslash passed\n");
 }

@@ -137,6 +137,9 @@ core_tests = [
     "099_no_refine_check",
     "100_test_invariants",
     "101_test_invariant_fail",
+    "102_test_contracts",
+    "103_test_contract_fail",
+    "104_test_contract_in_fail",
 ]
 
 

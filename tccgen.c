@@ -58,6 +58,13 @@ typedef struct DeferScope {
 
 static DeferScope *current_defer_scope = NULL;
 
+/* Function contracts (D-style in { } / out [(result)] { } blocks). */
+static TokenString *pending_contract_in, *pending_contract_out;
+static int pending_contract_result_tok;
+static TokenString *current_contract_in, *current_contract_out;
+static int current_contract_result_tok;
+static int in_out_contract;
+
 /* Nested functions hoisted to file scope (D mode). Generated after the
    enclosing function finishes so gen_function state stays consistent.
    Captures: outer locals declared before the nested def are reachable via
@@ -860,6 +867,9 @@ static void cast_error(CType *st, CType *dt);
 static void end_switch(void);
 static void do_Static_assert(void);
 static void do_Ignore_assert(void);
+static void do_runtime_assert(void);
+static void replay_out_contract(int has_value);
+static void replay_contract(TokenString *ts);
 static void push_struct_field_lvalue(SValue *struct_lvalue, Sym *field);
 
 
@@ -10428,6 +10438,8 @@ again:
         dmm_parse_version(VT_LOCAL);
     } else if (t == TOK_STATIC && is_d_lang_current(tcc_state) && tok == TOK_IF) {
         dmm_parse_static_if(VT_LOCAL);
+    } else if (t == TOK_ASSERT && is_d_lang_current(tcc_state)) {
+        do_runtime_assert();
     } else if (t == TOK_IF) {
         int line_num = file->line_num;
         if (tcc_state->trace_yaml && !nocode_wanted) {
@@ -10548,7 +10560,7 @@ again:
             tcc_debug_stabn(tcc_state, N_RBRAC, ind - func_ind);
         if (local_scope)
             next();
-        else if (!nocode_wanted)
+        else if (!nocode_wanted && !in_out_contract)
             check_func_return();
 
     } else if (t == TOK_DEFER) {
@@ -10597,6 +10609,7 @@ again:
         if (tcc_state->trace_yaml && !nocode_wanted) {
             emit_yaml_trace(line_num);
         }
+        replay_out_contract(b);
         if (current_defer_scope) {
             DeferScope *ds = current_defer_scope;
             while (ds) {
@@ -12156,12 +12169,21 @@ static void gen_function(Sym *sym)
     struct scope f = { 0 };
     Sym *prev_function_sym = current_function_sym;
     Sym *func_local_base; /* do not pop caller's locals (needed for nested/lambda gen) */
+    TokenString *saved_contract_in = current_contract_in;
+    TokenString *saved_contract_out = current_contract_out;
+    int saved_contract_result = current_contract_result_tok;
 
     cur_scope = root_scope = &f;
     moved_reset();
     nocode_wanted = 0;
     current_function_sym = sym;
     func_local_base = local_stack;
+
+    current_contract_in = pending_contract_in;
+    current_contract_out = pending_contract_out;
+    current_contract_result_tok = pending_contract_result_tok;
+    pending_contract_in = pending_contract_out = NULL;
+    pending_contract_result_tok = 0;
 
     ind = cur_text_section->data_offset;
     if (sym->a.aligned) {
@@ -12197,6 +12219,13 @@ static void gen_function(Sym *sym)
     tcc_debug_prolog_epilog(tcc_state, 0);
     func_vla_arg(sym);
 
+    /* in contract runs before the body */
+    if (current_contract_in) {
+        replay_contract(current_contract_in);
+        tok_str_free(current_contract_in);
+        current_contract_in = NULL;
+    }
+
     /* Resolve __nest_env stack offset for capture loads */
     if (current_nest_caps || current_nested_being_gen) {
         Sym *env_s = sym_find(get_nest_env_tok());
@@ -12223,6 +12252,7 @@ static void gen_function(Sym *sym)
                 tcc_warning("void function returns a value");
             vtop--;
         }
+        replay_out_contract(b);
         leave_scope(root_scope);
         if (b)
             gfunc_return(&func_vt);
@@ -12296,6 +12326,20 @@ static void gen_function(Sym *sym)
     func_ind = -1;
     nocode_wanted = DATA_ONLY_WANTED;
     current_defer_scope = NULL;
+
+    if (current_contract_in) {
+        tok_str_free(current_contract_in);
+        current_contract_in = NULL;
+    }
+    if (current_contract_out) {
+        tok_str_free(current_contract_out);
+        current_contract_out = NULL;
+    }
+    current_contract_result_tok = 0;
+    current_contract_in = saved_contract_in;
+    current_contract_out = saved_contract_out;
+    current_contract_result_tok = saved_contract_result;
+
     check_vstack();
 
     current_function_sym = prev_function_sym;
@@ -12376,6 +12420,88 @@ static void do_Ignore_assert(void)
     }
     if (tok == ';')
         next();
+}
+
+/* assert (cond [, msg]); - real runtime check in dialect code.
+   tok is '(' on entry. */
+static void do_runtime_assert(void)
+{
+    int line_no = file ? file->line_num : 0;
+    int a, b;
+    Sym *fn;
+
+    skip('(');
+    expr_eq();
+    /* Same shape as if/else: jump to the failure path when false. */
+    a = gvtst(1, 0);
+    b = gjmp(0);
+    gsym(a);
+
+    fn = external_helper_sym(tok_alloc("__dmm_assert_fail", 17)->tok);
+    vpushsym(&fn->type, fn);
+    push_string_constant(file ? file->filename : "?");
+    vpushi(line_no);
+    if (tok == ',') {
+        next();
+        expr_eq();    /* message is only evaluated on failure */
+    } else {
+        vpushi(0);
+    }
+    skip(')');
+    if (tok == ';')
+        next();
+    gfunc_call(3);
+    gsym(b);
+}
+
+/* Replay a saved contract block as a statement. */
+static void replay_contract(TokenString *ts)
+{
+    int saved_tok;
+    CValue saved_tokc;
+    int saved_in_out = in_out_contract;
+    if (!ts)
+        return;
+    saved_tok = tok;
+    saved_tokc = tokc;
+    in_out_contract = 1;
+    begin_macro(ts, 0);
+    next();
+    block(0);
+    end_macro();
+    tok = saved_tok;
+    tokc = saved_tokc;
+    in_out_contract = saved_in_out;
+}
+
+/* Replay the out contract at a return; keeps the return value on vtop. */
+static void replay_out_contract(int has_value)
+{
+    CType vt = func_vt;
+    int vloc = 0, align, size;
+    Sym *rs = NULL;
+
+    if (!current_contract_out || in_out_contract)
+        return;
+    if (has_value) {
+        size = type_size(&vt, &align);
+        loc = (loc - size) & -align;
+        vloc = loc;
+        vset(&vt, VT_LOCAL | VT_LVAL, vloc);
+        vswap();
+        vstore();
+        vpop();
+        if (current_contract_result_tok)
+            rs = sym_push(current_contract_result_tok, &vt, VT_LOCAL | VT_LVAL, vloc);
+    }
+    in_out_contract = 1;
+    replay_contract(current_contract_out);
+    in_out_contract = 0;    if (rs) {
+        Sym *tp = rs->prev;
+        sym_pop(&local_stack, tp, 0);
+    }
+    if (has_value)
+        vset(&vt, VT_LOCAL | VT_LVAL, vloc);
 }
 
 #ifdef TCC_TARGET_PE
@@ -12712,7 +12838,12 @@ static int decl(int l)
                 continue;
             }
             if (tok == TOK_ASSERT) {
-                do_Ignore_assert();
+                if (l == VT_LOCAL && is_d_lang_current(tcc_state)) {
+                    next();
+                    do_runtime_assert();
+                } else {
+                    do_Ignore_assert();
+                }
                 continue;
             }
             if (l != VT_CONST)
@@ -12817,6 +12948,48 @@ static int decl(int l)
 #ifdef TCC_TARGET_PE
             pe_check_linkage(&type, &ad);
 #endif
+            /* D-style contracts: in { ... } out [(result)] { ... } */
+            if (is_d_lang_current(tcc_state)) {
+                TokenString *contract_in = NULL, *contract_out = NULL;
+                int contract_result = 0;
+                while (tok >= TOK_UIDENT) {
+                    int kw = tok;
+                    const char *kwname = get_tok_str(kw, NULL);
+                    if (!strcmp(kwname, "in")) {
+                        next();
+                        if (tok != '{') {
+                            unget_tok(kw);
+                            break;
+                        }
+                        skip_or_save_block(&contract_in);
+                    } else if (!strcmp(kwname, "out")) {
+                        next();
+                        if (tok == '(') {
+                            next();
+                            if (tok < TOK_UIDENT)
+                                expect("result identifier");
+                            contract_result = tok;
+                            next();
+                            skip(')');
+                        }
+                        if (tok != '{') {
+                            unget_tok(kw);
+                            break;
+                        }
+                        skip_or_save_block(&contract_out);
+                    } else {
+                        break;
+                    }
+                }
+                if (contract_in || contract_out) {
+                    if (l != VT_CONST)
+                        tcc_error("contracts are not supported on nested functions");
+                    pending_contract_in = contract_in;
+                    pending_contract_out = contract_out;
+                    pending_contract_result_tok = contract_result;
+                }
+            }
+
             if (tok == '{' || (is_d_lang_current(tcc_state) && tok == TOK_DARROW)) {
                 if ((type.t & VT_BTYPE) != VT_FUNC)
                     expect("function definition");

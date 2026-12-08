@@ -1,7 +1,7 @@
 # DMM Language Specification
 
 **Version:** 0.9.28rc  
-**Tests:** `python scripts/run_ported_tests.py` (`000`–`101`)  
+**Tests:** `python scripts/run_ported_tests.py` (`000`–`104`)  
 **Kept alongside this spec:** [TUTORIAL.md](TUTORIAL.md), [dmm_grammar.ebnf](dmm_grammar.ebnf), [CodingStyle](CodingStyle)
 
 This is the language spec and feature audit. Dialect syntax is gated on `.dmm` / `.rfc`; `.c` stays C.
@@ -76,7 +76,7 @@ Vs standard D: no `version` / `static if`; no `.d` activation; array init uses `
 
 | Feature | Status | Tests |
 |---------|--------|-------|
-| `assert(cond[, msg])` | **Works** | `072` |
+| `assert(cond[, msg])` | **Works** | runtime check; `072` |
 | `defer` | **Works** | `061` |
 | `=>` shorthand | **Works** | `076` |
 | Nested functions + capture | **Works** | locals before def; `086` |
@@ -84,6 +84,7 @@ Vs standard D: no `version` / `static if`; no `.d` activation; array init uses `
 | Enum switch exhaustiveness | **Works** | `076` |
 | Optional `;` after `struct`/`enum` `}` | **Works** | `060` |
 | `version (X)` / `static if (expr)` | **Works** | no scope; `094`, `095` |
+| `in` / `out (result)` contracts | **Works** | `102`–`104` |
 
 ### Methods & operators
 
@@ -145,6 +146,7 @@ refined int Pos where (this > 0);
 version (Windows) { ... } else { ... }
 version = my_feature;
 static if (sizeof(int) == 4) { ... }
+int f(int x) in { assert(x > 0); } out (result) { assert(result > 0); } { ... }
 ```
 
 Colon-call vs labels / `?:` / `case 1:`: only when the receiver is a struct or pointer-to-struct. Statement-start `ident:` is a label unless `ident` is a live struct variable.
@@ -239,7 +241,7 @@ Slice lexer: `parse_num` must not swallow `..` (`0..3`). Anonymous slice structs
 
 ```
 python scripts/run_ported_tests.py
-# 99 passed (000–101; skip 059/064/066/067 examples)
+# 102 passed (000–104; skip 059/064/066/067 examples)
 ```
 
 | Tests | Area |
@@ -254,3 +256,4 @@ python scripts/run_ported_tests.py
 | `091`–`093` | colon UFCS, class/`::`, builtins |
 | `094`–`099` | `version`, `static if`, move warnings, refine failure/array, no-check switch |
 | `100`–`101` | struct invariants (pass/fail) |
+| `102`–`104` | function contracts (pass/fail in/out) |

@@ -1501,6 +1501,13 @@ static const char null_safety_helper_code[] =
     "void __rfc_refine_check(int pred, int line, const char *name, const char *file) {\n"
     "    if (!pred)\n"
     "        __rfc_refine_panic(file, line, name);\n"
+    "}\n"
+    "void __dmm_assert_fail(const char *file, int line, const char *msg) {\n"
+    "    fprintf(stderr, \"%s:%d: Assertion failed\", file ? file : \"?\", line);\n"
+    "    if (msg && msg[0])\n"
+    "        fprintf(stderr, \": %s\", msg);\n"
+    "    fprintf(stderr, \"\\n\");\n"
+    "    exit(1);\n"
     "}\n";
 
 static const char leak_helper_code[] =

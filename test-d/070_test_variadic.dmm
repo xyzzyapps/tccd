@@ -80,13 +80,13 @@ int test_variadic_product() {
 
 int test_variadic_min() {
     assert(variadic_min(3, 10, 5, 3, 8) == 3);
-    assert(variadic_min(4, 100, 50, 25, 10, 5) == 5);
+    assert(variadic_min(5, 100, 50, 25, 10, 5) == 5);
     assert(variadic_min(1, 42) == 42);
     return 0;
 }
 
 int test_variadic_max() {
-    assert(variadic_max(3, 1, 5, 3, 8) == 8);
+    assert(variadic_max(4, 1, 5, 3, 8) == 8);
     assert(variadic_max(4, 10, 20, 5, 30, 15) == 30);
     assert(variadic_max(1, 42) == 42);
     return 0;

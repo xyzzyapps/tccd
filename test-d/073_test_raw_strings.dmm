@@ -1,15 +1,16 @@
 /* Test file 073: Raw Strings */
 
 import core.stdc.stdio;
+import core.stdc.string;
 
 void test_basic_raw_string() {
     /* Raw strings preserve backslashes literally */
     string s1 = r"hello\nworld";
-    assert(s1 == "hello\\nworld"); /* In raw string: \n is backslash + n */
+    assert(!strcmp(s1, "hello\\nworld")); /* In raw string: \n is backslash + n */
     
     /* Test with actual escape sequences */
     string s2 = r"path\to\file";
-    assert(s2 == "path\\to\\file");
+    assert(!strcmp(s2, "path\\to\\file"));
     
     printf("test_basic_raw_string passed\n");
 }
@@ -17,10 +18,10 @@ void test_basic_raw_string() {
 void test_raw_string_escape() {
     /* Raw strings ignore escape sequences */
     string s1 = r"say \"hi\"";
-    assert(s1 == "say \\\"hi\\\"");
+    assert(!strcmp(s1, "say \\\"hi\\\""));
     
     string s2 = r"tab\tnewline\n";
-    assert(s2 == "tab\\tnewline\\n");
+    assert(!strcmp(s2, "tab\\tnewline\\n"));
     
     printf("test_raw_string_escape passed\n");
 }
@@ -30,7 +31,7 @@ void test_raw_string_multiline() {
     string s = r"line1
 line2
 line3";
-    assert(s == "line1\nline2\nline3");
+    assert(!strcmp(s, "line1\nline2\nline3"));
     
     printf("test_raw_string_multiline passed\n");
 }
@@ -38,7 +39,7 @@ line3";
 void test_raw_string_empty() {
     /* Empty raw string */
     string s = r"";
-    assert(s == "");
+    assert(!strcmp(s, ""));
     
     printf("test_raw_string_empty passed\n");
 }
@@ -46,13 +47,13 @@ void test_raw_string_empty() {
 void test_raw_string_special_chars() {
     /* Special characters are preserved */
     string s1 = r"$variable";
-    assert(s1 == "$variable");
+    assert(!strcmp(s1, "$variable"));
     
     string s2 = r"{function}";
-    assert(s2 == "{function}");
+    assert(!strcmp(s2, "{function}"));
     
     string s3 = r"(regex)";
-    assert(s3 == "(regex)");
+    assert(!strcmp(s3, "(regex)"));
     
     printf("test_raw_string_special_chars passed\n");
 }

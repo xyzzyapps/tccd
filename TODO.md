@@ -15,7 +15,8 @@
 - [x] 1. Panic diagnostics: file, line and refined type name
 - [x] 9. Struct invariants (`invariant` members; checked on field stores,
   assignment, params, returns and casts; tests 100, 101)
-- [ ] 10. Function contracts (`in` / `out (result)` blocks)
+- [x] 10. Function contracts (`in` / `out (result)` blocks; tests 102-104)
+  - also fixed runtime `assert` (it was silently discarded before)
 
 ## Questions / deferred
 

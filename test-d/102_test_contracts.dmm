@@ -1,0 +1,24 @@
+/* function contracts: in / out (result), block and shorthand bodies */
+import core.stdc.stdio;
+
+int add10(int x)
+in {
+    assert(x > 0);
+}
+out (result) {
+    assert(result >= 10);
+}
+{
+    return x + 10;
+}
+
+int inc(int x)
+out (result) {
+    assert(result == x + 1);
+}
+=> x + 1;
+
+int main() {
+    printf("%d %d\n", add10(5), inc(41));
+    return 0;
+}

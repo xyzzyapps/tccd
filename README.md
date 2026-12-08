@@ -17,6 +17,7 @@ Language spec: [doc/SPEC.md](doc/SPEC.md) · Grammar: [doc/dmm_grammar.ebnf](doc
 - `pointer`, `string`, `null`, `auto`, `T?`, `move T*`, refined types (`.rfc`), struct invariants
 - `export`, undeclared dynamic symbols, `-trace`, `-check-leaks`
 - `version (X)` / `static if (expr)`, `-version=Name`, move-linearity warnings, `-no-refine-check`
+- function contracts (`in` / `out (result)`) and runtime `assert`
 
 ## Build and run
 

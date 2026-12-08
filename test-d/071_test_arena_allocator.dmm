@@ -17,8 +17,8 @@ void test_basic_lifecycle() {
     assert(ptr1 != null);
     assert(ptr2 != null);
     
-    /* Verify contiguity */
-    assert((byte*)ptr2 - (byte*)ptr1 == 100);
+    /* Verify contiguity (arena aligns allocations) */
+    assert(cast(char*)ptr2 - cast(char*)ptr1 >= 100);
     
     /* Test reset */
     arena_reset(&a);
@@ -34,16 +34,16 @@ void test_alignment() {
     
     /* Allocate various sizes and verify 16-byte alignment */
     void* ptr = arena_alloc(&a, 1);
-    assert(((byte*)ptr % 16) == 0);
+    assert((cast(unsigned long long)ptr % 16) == 0);
     
     ptr = arena_alloc(&a, 3);
-    assert(((byte*)ptr % 16) == 0);
+    assert((cast(unsigned long long)ptr % 16) == 0);
     
     ptr = arena_alloc(&a, 17);
-    assert(((byte*)ptr % 16) == 0);
+    assert((cast(unsigned long long)ptr % 16) == 0);
     
     ptr = arena_alloc(&a, 1000);
-    assert(((byte*)ptr % 16) == 0);
+    assert((cast(unsigned long long)ptr % 16) == 0);
     
     arena_destroy(&a);
     printf("test_alignment passed\n");
@@ -100,7 +100,7 @@ void test_multiple_allocations() {
     
     /* Verify all pointers are contiguous */
     for (int i = 0; i < 9; i++) {
-        assert((byte*)ptrs[i+1] - (byte*)ptrs[i] == 256);
+        assert(cast(char*)ptrs[i+1] - cast(char*)ptrs[i] == 256);
     }
     
     arena_destroy(&a);

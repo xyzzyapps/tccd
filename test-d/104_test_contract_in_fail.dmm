@@ -1,0 +1,12 @@
+/* failing in contract aborts */
+int f(int x)
+in {
+    assert(x > 0, "x must be positive");
+}
+{
+    return x;
+}
+
+int main() {
+    return f(-1);
+}

@@ -1,0 +1,12 @@
+/* failing out contract aborts */
+int bad(int x)
+out (result) {
+    assert(result > 100, "result too small");
+}
+{
+    return x;
+}
+
+int main() {
+    return bad(5);
+}
