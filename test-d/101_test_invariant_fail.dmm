@@ -1,0 +1,12 @@
+/* a broken struct invariant aborts */
+struct Range {
+    int lo;
+    int hi;
+    invariant (this.lo <= this.hi);
+};
+
+int main() {
+    Range r = {1, 4};
+    r.hi = 0;
+    return 0;
+}

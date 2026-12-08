@@ -1,0 +1,20 @@
+/* struct invariants: checked on field stores, params and returns */
+import core.stdc.stdio;
+
+struct Range {
+    int lo;
+    int hi;
+    invariant (this.lo <= this.hi);
+};
+
+void show(Range r) {
+    printf("range=%d..%d\n", r.lo, r.hi);
+}
+
+int main() {
+    Range r = {1, 4};
+    show(r);
+    r.hi = 3;
+    show(r);
+    return 0;
+}

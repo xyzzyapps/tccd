@@ -14,9 +14,9 @@ Language spec: [doc/SPEC.md](doc/SPEC.md) · Grammar: [doc/dmm_grammar.ebnf](doc
 - `class` / `struct` methods; call with `r:scale(2)` (also `.` / `->`)
 - Out-of-line `Class::method`, colon UFCS on function-pointer fields
 - `defer`, `assert`, nested functions, typed `lambda`, `=>` shorthand
-- `pointer`, `string`, `null`, `auto`, `T?`, `move T*`, refined types (`.rfc`)
+- `pointer`, `string`, `null`, `auto`, `T?`, `move T*`, refined types (`.rfc`), struct invariants
 - `export`, undeclared dynamic symbols, `-trace`, `-check-leaks`
-- `version (X)` / `static if (expr)`, `-version=Name`, move-linearity warnings
+- `version (X)` / `static if (expr)`, `-version=Name`, move-linearity warnings, `-no-refine-check`
 
 ## Build and run
 

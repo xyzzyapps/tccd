@@ -2929,7 +2929,8 @@ maybe_newline:
                 tok == TOK_SHARED || tok == TOK_MOVE || tok == TOK_LAMBDA ||
                 tok == TOK_REFINED || tok == TOK_WHERE || tok == TOK_REF ||
                 tok == TOK_HAS_MEMBER || tok == TOK_IMPLEMENTS ||
-                tok == TOK_NULLPTR || tok == TOK_STRING || tok == TOK_VERSION) {
+                tok == TOK_NULLPTR || tok == TOK_STRING || tok == TOK_VERSION ||
+                tok == TOK_INVARIANT) {
 
                 if (ts->tok_c == 0) {
                     if (tok_ident >= SYM_FIRST_ANOM) 

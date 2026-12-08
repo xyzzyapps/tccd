@@ -1069,6 +1069,7 @@ LIBTCCAPI TCCState *tcc_new(void)
     s->warn_discarded_qualifiers = 1;
     s->ms_extensions = 1;
     s->unwind_tables = 1;
+    s->do_refine_check = 1;
 
 #ifdef CHAR_IS_UNSIGNED
     s->char_is_unsigned = 1;
@@ -1488,16 +1489,18 @@ static const char null_safety_helper_code[] =
     "    exit(1);\n"
     "}\n"
     "void __rfc_refine_panic(const char *file, int line, const char *name) {\n"
-    "    fprintf(stderr, \"line %d: RefinedC panic: value failed refinement\",\n"
-    "            line);\n"
+    "    if (file && file[0])\n"
+    "        fprintf(stderr, \"%s:%d: RefinedC panic: value failed refinement\", file, line);\n"
+    "    else\n"
+    "        fprintf(stderr, \"line %d: RefinedC panic: value failed refinement\", line);\n"
     "    if (name && name[0])\n"
     "        fprintf(stderr, \" '%s'\", name);\n"
     "    fprintf(stderr, \"\\n\");\n"
     "    exit(1);\n"
     "}\n"
-    "void __rfc_refine_check(int pred, int line, const char *name) {\n"
+    "void __rfc_refine_check(int pred, int line, const char *name, const char *file) {\n"
     "    if (!pred)\n"
-    "        __rfc_refine_panic(NULL, line, name);\n"
+    "        __rfc_refine_panic(file, line, name);\n"
     "}\n";
 
 static const char leak_helper_code[] =
@@ -2078,6 +2081,7 @@ enum {
     TCC_OPTION_trace,
     TCC_OPTION_leakcheck,
     TCC_OPTION_version,
+    TCC_OPTION_no_refine_check,
 };
 
 #define TCC_OPTION_HAS_ARG 0x0001
@@ -2147,6 +2151,7 @@ static const TCCOption tcc_options[] = {
     { "json-errors", TCC_OPTION_json_errors, 0 },
     { "trace", TCC_OPTION_trace, 0 },
     { "check-leaks", TCC_OPTION_leakcheck, 0 },
+    { "no-refine-check", TCC_OPTION_no_refine_check, 0 },
     { "E", TCC_OPTION_E, 0},
     { "M", TCC_OPTION_M, 0},
     { "MM", TCC_OPTION_MM, 0},
@@ -2662,6 +2667,9 @@ PUB_FUNC int tcc_parse_args(TCCState *s, int *pargc, char ***pargv)
             if (!*optarg)
                 return tcc_error_noabort("argument to '-version=' is missing");
             dmm_version_set(s, optarg, 1);
+            break;
+        case TCC_OPTION_no_refine_check:
+            s->do_refine_check = 0;
             break;
         case TCC_OPTION_HELP:
             x = OPT_HELP;

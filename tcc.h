@@ -758,6 +758,7 @@ struct TCCState {
     unsigned char gnu89_inline; /* treat 'extern inline' like 'static inline' */
     unsigned char unwind_tables; /* create eh_frame section */
     unsigned char is_d_lang; /* if true, compile as D BetterC language dialect */
+    unsigned char do_refine_check; /* if true, emit refined-type runtime checks */
     unsigned char json_errors; /* if true, output compilation errors in JSON format */
     unsigned char trace_yaml; /* if true, output structured YAML runtime tracing */
     unsigned char trace_helper_compiled; /* if true, runtime trace helper was compiled */

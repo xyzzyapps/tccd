@@ -1,7 +1,7 @@
 # DMM Language Specification
 
 **Version:** 0.9.28rc  
-**Tests:** `python scripts/run_ported_tests.py` (`000`–`096`)  
+**Tests:** `python scripts/run_ported_tests.py` (`000`–`101`)  
 **Kept alongside this spec:** [TUTORIAL.md](TUTORIAL.md), [dmm_grammar.ebnf](dmm_grammar.ebnf), [CodingStyle](CodingStyle)
 
 This is the language spec and feature audit. Dialect syntax is gated on `.dmm` / `.rfc`; `.c` stays C.
@@ -69,6 +69,7 @@ Vs standard D: no `version` / `static if`; no `.d` activation; array init uses `
 | `atomic` / `thread_local` / `alignas` / `alignof` | **Recognized** | |
 | `class` | **Works** | synonym for `struct`; `092` |
 | `refined T Name where (pred)` | **Works** | `089`, `090` |
+| `invariant (pred)` in `struct` | **Works** | checked on field store / assign / param / return; `100`, `101` |
 | VLAs `T[n]` with runtime `n` | **Banned** | use slices or `alloca` |
 
 ### Control flow & functions
@@ -103,6 +104,7 @@ Vs standard D: no `version` / `static if`; no `.d` activation; array init uses `
 | `-json-errors` | **Works** | |
 | `-trace` | **Works** | `078` |
 | `-check-leaks` | **Works** | `079` |
+| `-no-refine-check` | **Works** | disables refined-type runtime checks |
 | DLL search beyond CWD | **Works** | exe dir + `PATH` (PE) |
 | CMake x86_64 / i386 / arm / arm64 | **Works** | WIN32 / ELF / MACHO |
 
@@ -172,7 +174,19 @@ Windows streams: prefer `printf` / `fflush(null)` rather than assuming `stdout` 
 
 ## 5. RefinedC
 
-Erased ABI: `Name` has the same layout as `T`. Checks on init, assign, `cast(Name)`, and refined parameters. Failure: `__rfc_refine_check` then abort.
+Erased ABI: `Name` has the same layout as `T`. Checks on init, assign, `cast(Name)`, and refined parameters. Failure: `__rfc_refine_check` then abort, reporting file, line and type name.
+
+Struct invariants use the same runtime check machinery:
+
+```rfc
+struct Range {
+    int lo;
+    int hi;
+    invariant (this.lo <= this.hi);
+};
+```
+
+`this` is the struct value. The invariant is checked after a field store into the object, on whole-object assignment, when passed as a parameter, on return, and on casts. Predicates may call functions; `refined` predicates are evaluated parenthesized.
 
 ```rfc
 refined int Pos where (this > 0);
@@ -225,7 +239,7 @@ Slice lexer: `parse_num` must not swallow `..` (`0..3`). Anonymous slice structs
 
 ```
 python scripts/run_ported_tests.py
-# 94 passed (000–096; skip 059/064/066/067 examples)
+# 99 passed (000–101; skip 059/064/066/067 examples)
 ```
 
 | Tests | Area |
@@ -238,4 +252,5 @@ python scripts/run_ported_tests.py
 | `081`–`088` | fnptr interface, methods, operators, nested, move |
 | `089`–`090` | refined, assign-ref (`.rfc`) |
 | `091`–`093` | colon UFCS, class/`::`, builtins |
-| `094`–`096` | `version`, `static if`, move warnings |
+| `094`–`099` | `version`, `static if`, move warnings, refine failure/array, no-check switch |
+| `100`–`101` | struct invariants (pass/fail) |

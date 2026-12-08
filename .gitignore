@@ -71,3 +71,5 @@ tests/tests2/fred.txt
 libtcc.dylib
 build/
 /build/
+
+/build-*/

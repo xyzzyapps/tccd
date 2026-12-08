@@ -1,0 +1,7 @@
+/* -no-refine-check disables the runtime refinement checks */
+refined int Pos where (this > 0);
+
+int main() {
+    Pos p = -1;
+    return 0;
+}

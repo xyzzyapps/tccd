@@ -106,6 +106,7 @@ typedef struct RefinedDef {
     CType base;
     TokenString *pred;
     char *name_str;          /* heap copy of type name (for messages / rodata seed) */
+    char *file_str;          /* source file at definition (for panic messages) */
     unsigned long name_rod;  /* rodata offset of name C string, 0 = not yet emitted */
     int name_rod_len;
     Sym *meta_sym;           /* reusable meta Sym for is_refined_type / checks */
@@ -117,6 +118,31 @@ typedef struct RefinedDef {
 } RefinedDef;
 static RefinedDef *refined_defs;
 static int refined_check_active;
+
+/* ---- struct invariants: invariant (pred); inside a struct body ---- */
+typedef struct StructInvariant {
+    Sym *stype;              /* struct type symbol (type->ref) */
+    TokenString *pred;       /* predicate tokens; `this` is the struct value */
+    char *name_str;
+    char *file_str;
+    struct StructInvariant *next;
+} StructInvariant;
+static StructInvariant *struct_invariants;
+
+static StructInvariant *find_struct_invariant(Sym *stype)
+{
+    StructInvariant *si;
+    for (si = struct_invariants; si; si = si->next)
+        if (si->stype == stype)
+            return si;
+    return NULL;
+}
+
+static int struct_has_invariant(CType *t)
+{
+    return t && (t->t & VT_BTYPE) == VT_STRUCT && t->ref
+        && find_struct_invariant(t->ref) != NULL;
+}
 
 /* After `r.field = expr` where r is refined, re-check the whole object. */
 static struct {
@@ -209,6 +235,7 @@ static RefinedDef *refined_from_assign_ref(CType *type)
 }
 
 static void refined_check_value(CType *rtype);
+static void struct_invariant_check(CType *stype);
 static void refined_push_name_cstr(RefinedDef *rd);
 static void refined_ensure_assign_ref(RefinedDef *rd);
 static void assign_ref_checked_store(void);
@@ -401,6 +428,8 @@ static void push_string_constant(const char *str) {
 }
 
 static void gen_yaml_print_type(CType *type, int indent, const char *name, Sym *print_sym);
+
+static int gvtst(int inv, int t);
 
 static void gen_yaml_print_type(CType *type, int indent, const char *name, Sym *print_sym) {
     int bt = type->t & VT_BTYPE;
@@ -1848,6 +1877,8 @@ static void refined_check_value(CType *rtype)
 
     if (refined_check_active || nocode_wanted || !rtype || !is_refined_type(rtype))
         return;
+    if (!tcc_state->do_refine_check)
+        return;
     if (!cur_text_section || !func_ind)
         return;
     rd = find_refined_def(rtype->ref->v);
@@ -1907,19 +1938,17 @@ static void refined_check_value(CType *rtype)
         vpushsym(&chk->type, chk);
         vswap();
         vpushi(line_no);
-        /* Name as null: PE stack after pointer args can corrupt the success path.
-           Line number is still reported; type name is in the source at that line. */
-        vpushi(0);
-        gfunc_call(3);
+        refined_push_name_cstr(rd);
+        push_string_constant(rd->file_str ? rd->file_str : "?");
+        gfunc_call(4);
         (void)ok;
     }
 
     {
+        /* Pop this_sym and anything pushed above it while evaluating the
+           predicate (e.g. anonymous symbols for rodata references). */
         Sym *tp = this_sym->prev;
-        sym_link(this_sym, 0);
-        if (local_stack == this_sym)
-            local_stack = tp;
-        sym_free(this_sym);
+        sym_pop(&local_stack, tp, 0);
     }
 
     vpop();
@@ -1962,6 +1991,110 @@ static void refined_recheck_pending_parent(void)
     base = refined_base_type(&rty);
     vset(&base, VT_LOCAL | VT_LVAL, refined_field_pending.loc);
     refined_check_value(&rty);
+    vpop();
+}
+
+/* After `obj.field = ...` where obj has a struct invariant. */
+static struct {
+    int active;
+    int is_local;
+    int loc;
+    CType stype;
+} inv_field_pending;
+
+/* Evaluate predicate 'pred' with `this` bound to the value on vtop of type
+   'valtype', then call the runtime check helper.
+   Leaves the value (as a temp lvalue) on vtop. */
+static void runtime_check_pred(TokenString *pred, CType *valtype,
+                               const char *name, const char *file_str)
+{
+    CType base;
+    int align, size, tloc;
+    int saved_tok;
+    CValue saved_tokc;
+    TokenString ts;
+    Sym *this_sym;
+
+    if (!pred || !pred->str)
+        return;
+    if (!cur_text_section || !func_ind)
+        return;
+    base = *valtype;
+    size = type_size(&base, &align);
+    if (size < 0)
+        return;
+    loc = (loc - size) & -align;
+    tloc = loc;
+
+    vdup();
+    vset(&base, VT_LOCAL | VT_LVAL, tloc);
+    vswap();
+    vstore();
+    vpop();
+
+    this_sym = sym_push(TOK_THIS, &base, VT_LOCAL | VT_LVAL, tloc);
+    this_sym->type = base;
+    this_sym->r = VT_LOCAL | VT_LVAL;
+    this_sym->c = tloc;
+
+    saved_tok = tok;
+    saved_tokc = tokc;
+    memset(&ts, 0, sizeof ts);
+    ts.str = pred->str;
+    ts.len = pred->len;
+    begin_macro(&ts, 0);
+    next();
+    gexpr();
+    end_macro();
+    tok = saved_tok;
+    tokc = saved_tokc;
+
+    {
+        int line_no = file ? file->line_num : 0;
+        Sym *chk = sym_find(tok_alloc("__rfc_refine_check", 18)->tok);
+        if (!chk)
+            chk = external_helper_sym(tok_alloc("__rfc_refine_check", 18)->tok);
+        vpushsym(&chk->type, chk);
+        vswap();
+        vpushi(line_no);
+        push_string_constant(name ? name : "?");
+        push_string_constant(file_str ? file_str : "?");
+        gfunc_call(4);
+    }
+    {
+        Sym *tp = this_sym->prev;
+        sym_pop(&local_stack, tp, 0);
+    }
+    vpop();
+    vset(&base, VT_LOCAL | VT_LVAL, tloc);
+}
+
+static void struct_invariant_check(CType *stype)
+{
+    StructInvariant *si;
+
+    if (refined_check_active || !struct_has_invariant(stype))
+        return;
+    si = find_struct_invariant(stype->ref);
+    if (!si || !si->pred || !si->pred->str)
+        return;
+    refined_check_active = 1;
+    runtime_check_pred(si->pred, stype, si->name_str, si->file_str);
+    refined_check_active = 0;
+}
+
+static void inv_recheck_pending_parent(void)
+{
+    CType stype;
+
+    if (!inv_field_pending.active)
+        return;
+    stype = inv_field_pending.stype;
+    inv_field_pending.active = 0;
+    if (!struct_has_invariant(&stype) || !inv_field_pending.is_local)
+        return;
+    vset(&stype, VT_LOCAL | VT_LVAL, inv_field_pending.loc);
+    struct_invariant_check(&stype);
     vpop();
 }
 
@@ -2572,6 +2705,7 @@ ST_FUNC void save_reg_upstack(int r, int n)
     int l, size, align, bt, r2;
     SValue *p, *p1, sv;
 
+    memset(&sv, 0, sizeof sv);
     if ((r &= VT_VALMASK) >= VT_CONST)
         return;
     if (nocode_wanted)
@@ -5011,6 +5145,8 @@ static void gen_assign_cast(CType *dt)
         verify_assign_cast(dt);
         gen_cast(dt);
     }
+    if (struct_has_invariant(dt))
+        struct_invariant_check(dt);
 }
 
 static void push_struct_field_lvalue(SValue *struct_lvalue, Sym *field)
@@ -6335,6 +6471,40 @@ do_decl:
             c = 0;
             flexible = 0;
             while (tok != '}') {
+                if (is_d_lang_current(tcc_state) && tok == TOK_INVARIANT) {
+                    TokenString *ipred = tok_str_alloc();
+                    StructInvariant *si;
+                    int par = 1;
+                    next();
+                    skip('(');
+                    tok_str_add(ipred, '(');
+                    while (tok != TOK_EOF && par > 0) {
+                        if (tok == '(')
+                            par++;
+                        else if (tok == ')') {
+                            par--;
+                            if (par == 0)
+                                break;
+                        }
+                        tok_str_add_tok(ipred);
+                        next();
+                    }
+                    tok_str_add(ipred, ')');
+                    tok_str_add(ipred, TOK_EOF);
+                    skip(')');
+                    skip(';');
+                    si = tcc_mallocz(sizeof *si);
+                    si->stype = s;
+                    si->pred = ipred;
+                    {
+                        const char *nm = get_tok_str(s->v & ~SYM_STRUCT, NULL);
+                        si->name_str = tcc_strdup(nm ? nm : "?");
+                        si->file_str = tcc_strdup(file ? file->filename : "?");
+                    }
+                    si->next = struct_invariants;
+                    struct_invariants = si;
+                    continue;
+                }
                 if (!parse_btype(&btype, &ad1, 0)) {
                     if (tok == TOK_STATIC_ASSERT || tok == TOK_STATIC_ASSERT2) {
                         do_Static_assert();
@@ -6914,17 +7084,7 @@ the_end:
 #endif
     type->t = t;
     if (type_found) {
-        int is_dmm = 0;
-        if (file) {
-            int flen = strlen(file->filename);
-            if (flen >= 4 && file->filename[flen - 4] == '.' &&
-                file->filename[flen - 3] == 'd' &&
-                file->filename[flen - 2] == 'm' &&
-                file->filename[flen - 1] == 'm') {
-                is_dmm = 1;
-            }
-        }
-        if (is_dmm) {
+        if (is_d_lang_current(tcc_state)) {
             while (tok == '*' || tok == '[' || tok == '?') {
                 if (tok == '*') {
                     mk_pointer(type);
@@ -7154,17 +7314,7 @@ static int post_type(CType *type, AttributeDef *ad, int storage, int td)
         --local_scope;
 
     } else if (tok == '[') {
-        int is_dmm = 0;
-        if (file) {
-            int flen = strlen(file->filename);
-            if (flen >= 4 && file->filename[flen - 4] == '.' &&
-                file->filename[flen - 3] == 'd' &&
-                file->filename[flen - 2] == 'm' &&
-                file->filename[flen - 1] == 'm') {
-                is_dmm = 1;
-            }
-        }
-        if (is_dmm) {
+        if (is_d_lang_current(tcc_state)) {
             tcc_error("C-style array declarations are disabled; use type[size] name instead");
         }
 	int saved_nocode_wanted = nocode_wanted;
@@ -7989,17 +8139,7 @@ case TOK_SOTYPE:
                 vpush(&type);
                 return;
             } else {
-                int is_dmm = 0;
-                if (file) {
-                    int flen = strlen(file->filename);
-                    if (flen >= 4 && file->filename[flen - 4] == '.' &&
-                        file->filename[flen - 3] == 'd' &&
-                        file->filename[flen - 2] == 'm' &&
-                        file->filename[flen - 1] == 'm') {
-                        is_dmm = 1;
-                    }
-                }
-                if (is_dmm) {
+                if (is_d_lang_current(tcc_state)) {
                     tcc_error("C-style casts are disabled; use cast(type) expr instead");
                 } else {
                     unary();
@@ -8734,6 +8874,11 @@ special_math_val:
                     ((vtop->r & VT_VALMASK) == VT_LOCAL);
                 refined_field_pending.loc = vtop->c.i;
                 vtop->type = refined_base_type(&vtop->type);
+            } else if (struct_has_invariant(&vtop->type)) {
+                inv_field_pending.active = 1;
+                inv_field_pending.is_local = ((vtop->r & VT_VALMASK) == VT_LOCAL);
+                inv_field_pending.loc = vtop->c.i;
+                inv_field_pending.stype = vtop->type;
             }
             qualifiers = vtop->type.t & VT_QUAL;
             test_lvalue();
@@ -8807,17 +8952,7 @@ special_math_val:
             tok = ':';
             break;
         } else if (tok == '[') {
-            int is_dmm = 0;
-            if (file) {
-                int flen = strlen(file->filename);
-                if (flen >= 4 && file->filename[flen - 4] == '.' &&
-                    file->filename[flen - 3] == 'd' &&
-                    file->filename[flen - 2] == 'm' &&
-                    file->filename[flen - 1] == 'm') {
-                    is_dmm = 1;
-                }
-            }
-            if (is_dmm) {
+            if (is_d_lang_current(tcc_state)) {
                 // If it is a slice struct, convert it to its pointer field first
                 if ((vtop->type.t & VT_BTYPE) == VT_STRUCT) {
                     int cumofs = 0;
@@ -9489,6 +9624,10 @@ static void expr_eq(void)
         int parent_loc = refined_field_pending.loc;
         int parent_is_local = refined_field_pending.is_local;
         CType parent_rty = refined_field_pending.rtype;
+        int need_inv_check = inv_field_pending.active;
+        int inv_loc = inv_field_pending.loc;
+        int inv_is_local = inv_field_pending.is_local;
+        CType inv_stype = inv_field_pending.stype;
         /* Capture assign-ref parent from *r before RHS */
         int need_aref_store = assign_ref_pending.active;
         int aref_loc = assign_ref_pending.loc;
@@ -9499,11 +9638,13 @@ static void expr_eq(void)
         test_lvalue();
         refined_field_pending.active = 0;
         assign_ref_pending.active = 0;
+        inv_field_pending.active = 0;
         next();
         if (t == '=') {
             expr_eq();
             refined_field_pending.active = 0; /* ignore pending from RHS */
             assign_ref_pending.active = 0;
+            inv_field_pending.active = 0;
             /* Fat assign-ref: r = value (value not an assign-ref) → checked store */
             if (dest_is_aref && !is_assign_ref_type(&vtop->type)) {
                 assign_ref_checked_store();
@@ -9539,11 +9680,14 @@ static void expr_eq(void)
             expr_eq();
             refined_field_pending.active = 0;
             assign_ref_pending.active = 0;
+            inv_field_pending.active = 0;
             gen_op(TOK_ASSIGN_OP(t));
             if (is_refined_type(&vtop[-1].type))
                 refined_check_value(&vtop[-1].type);
         }
         vstore();
+        if (struct_has_invariant(&dest_type))
+            struct_invariant_check(&dest_type);
         /* Only clear when the destination really is the symbol itself
            (not e.g. a field or pointee accessed through it). */
         if (dest_sym && is_compatible_unqualified_types(&dest_sym->type, &dest_type))
@@ -9573,12 +9717,22 @@ static void expr_eq(void)
             refined_recheck_pending_parent();
             vpushi(0);
         }
+        if (need_inv_check && inv_is_local) {
+            vpop();
+            inv_field_pending.active = 1;
+            inv_field_pending.stype = inv_stype;
+            inv_field_pending.loc = inv_loc;
+            inv_field_pending.is_local = 1;
+            inv_recheck_pending_parent();
+            vpushi(0);
+        }
     expr_eq_done:
         ;
     } else {
         /* Field/ref read without assignment — do not leave a pending recheck */
         refined_field_pending.active = 0;
         assign_ref_pending.active = 0;
+        inv_field_pending.active = 0;
     }
 }
 
@@ -12310,6 +12464,9 @@ static int decl(int l)
             skip('(');
             par = 1;
             rpred = tok_str_alloc();
+            /* Wrap the predicate in parentheses: evaluating a bare function
+               call as the whole predicate hits a codegen bug; (expr) is stable. */
+            tok_str_add(rpred, '(');
             while (tok != TOK_EOF && par > 0) {
                 if (tok == '(')
                     par++;
@@ -12321,6 +12478,7 @@ static int decl(int l)
                 tok_str_add_tok(rpred);
                 next();
             }
+            tok_str_add(rpred, ')');
             tok_str_add(rpred, TOK_EOF);
             skip(')');
             skip(';');
@@ -12336,6 +12494,7 @@ static int decl(int l)
             {
                 const char *ns = get_tok_str(rname, NULL);
                 rd->name_str = tcc_strdup(ns ? ns : "?");
+                rd->file_str = tcc_strdup(file ? file->filename : "?");
                 /* Emit name into rodata now so checks only create relocs */
                 refined_emit_name_rodata(rd);
             }

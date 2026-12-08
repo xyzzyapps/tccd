@@ -22,7 +22,7 @@ def _find_dmm():
                 return p
     return os.path.join(_ROOT, "build", "Release", "dmm.exe")
 
-tcc_exe = _find_dmm()
+tcc_exe = os.environ.get("DMM") or _find_dmm()
 
 if not os.path.isfile(tcc_exe):
     raise SystemExit(
@@ -132,6 +132,11 @@ core_tests = [
     "094_test_version",
     "095_test_static_if",
     "096_test_move_warnings",
+    "097_test_refine_fail",
+    "098_test_refine_array",
+    "099_no_refine_check",
+    "100_test_invariants",
+    "101_test_invariant_fail",
 ]
 
 
@@ -179,6 +184,8 @@ for test in core_tests:
         cmd = [tcc_exe, "-trace", "run", d_file]
     elif test == "079_leak_detector":
         cmd = [tcc_exe, "-check-leaks", "run", d_file]
+    elif test == "099_no_refine_check":
+        cmd = [tcc_exe, "-no-refine-check", "run", d_file]
     else:
         cmd = [tcc_exe, "run", d_file]
     
@@ -192,6 +199,21 @@ for test in core_tests:
         stdout = normalize_output(res.stdout)
         stderr = res.stderr.strip()
 
+        # Optional <test>.expect-exit: expected process exit code (default 0)
+        exit_file = os.path.join(expect_dir, test + ".expect-exit")
+        expected_exit = 0
+        if os.path.exists(exit_file):
+            with open(exit_file, "r", encoding="utf-8-sig") as f:
+                expected_exit = int(f.read().strip())
+
+        # Optional <test>.expect-stderr-contains: substrings required in stderr
+        contains_file = os.path.join(expect_dir, test + ".expect-stderr-contains")
+        required_stderr = []
+        if os.path.exists(contains_file):
+            with open(contains_file, "r", encoding="utf-8-sig") as f:
+                required_stderr = [line.strip() for line in f if line.strip()]
+        missing_stderr = [r for r in required_stderr if r not in res.stderr]
+
         # Optional <test>.expect-warnings: compare warning messages only
         warn_expect_file = os.path.join(expect_dir, test + ".expect-warnings")
         expected_warnings = None
@@ -204,8 +226,8 @@ for test in core_tests:
             if i >= 0:
                 actual_warnings.append(line[i + len("warning:"):].strip())
 
-        if res.returncode != 0:
-            print(f"[-] {test}: Compile/Run failed with code {res.returncode}")
+        if res.returncode != expected_exit:
+            print(f"[-] {test}: Compile/Run failed with code {res.returncode} (expected {expected_exit})")
             print(f"    Stderr: {stderr}")
             failed_tests.append((test, f"Compile/Run failed: {stderr}"))
         elif stdout != expected:
@@ -215,6 +237,10 @@ for test in core_tests:
             print("--- Actual ---")
             print(stdout)
             failed_tests.append((test, "Output mismatch"))
+        elif missing_stderr:
+            print(f"[-] {test}: Stderr is missing expected text {missing_stderr}")
+            print(f"    Stderr: {stderr}")
+            failed_tests.append((test, "Stderr text missing"))
         elif expected_warnings is not None and actual_warnings != expected_warnings:
             print(f"[-] {test}: Warning Mismatch")
             print(f"--- Expected warnings ---\n{expected_warnings}")
