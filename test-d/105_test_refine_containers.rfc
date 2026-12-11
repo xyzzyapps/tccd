@@ -1,0 +1,39 @@
+/* refined types through structs, arrays, slices and pointers */
+import core.stdc.stdio;
+
+refined int Pos where (this > 0);
+
+struct Holder {
+    Pos p;
+};
+
+struct Point {
+    int x;
+    int y;
+};
+refined Point XY where (this.x <= this.y);
+
+int main() {
+    /* refined field in a struct */
+    Holder h;
+    h.p = 3;
+    printf("field=%d\n", cast(int)h.p);
+
+    /* refined struct, aggregate initialization is checked as a whole */
+    XY pair = {1, 2};
+    printf("pair=%d..%d\n", pair.x, pair.y);
+
+    /* array of refined and a slice over it */
+    Pos[3] arr = {1, 2, 3};
+    Pos[] s = arr[0..3];
+    s[2] = 4;
+    printf("arr=%d %d %d\n", cast(int)arr[0], cast(int)arr[1], cast(int)arr[2]);
+
+    /* stores through pointers are checked */
+    Pos v = 5;
+    Pos* pp = &v;
+    *pp = 6;
+    printf("ptr=%d\n", cast(int)*pp);
+
+    return 0;
+}

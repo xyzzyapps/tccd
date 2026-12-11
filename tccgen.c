@@ -5152,6 +5152,15 @@ static void gen_assign_cast(CType *dt)
         gen_cast(&base);
         refined_check_value(dt);
     } else {
+        /* Crossing from an unrefined pointee into a refined one would skip
+           the refinement check: require an explicit cast instead. */
+        if ((dt->t & (VT_BTYPE | VT_ARRAY)) == VT_PTR && dt->ref
+            && is_refined_type(&dt->ref->type)
+            && (vtop->type.t & (VT_BTYPE | VT_ARRAY)) == VT_PTR
+            && vtop->type.ref
+            && !is_refined_type(&vtop->type.ref->type)) {
+            tcc_warning("implicit conversion to a refined pointer type bypasses the refinement check; use cast()");
+        }
         verify_assign_cast(dt);
         gen_cast(dt);
     }
@@ -7055,13 +7064,11 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label)
                 RefinedDef *rd;
                 for (rd = refined_defs; rd; rd = rd->next) {
                     if (rd->name == s->v) {
-                        Sym *meta = sym_malloc();
-                        memset(meta, 0, sizeof *meta);
-                        meta->v = s->v;
-                        meta->type = rd->base;
+                        /* Reuse the definition's meta Sym: a fresh one per use
+                           would lose the base struct's field chain. */
                         type->t = (rd->base.t & ~VT_STORAGE)
                                 | (type->t & (VT_CONSTANT | VT_VOLATILE | VT_MOVE | VT_SHARED));
-                        type->ref = meta;
+                        type->ref = rd->meta_sym;
                         break;
                     }
                 }
@@ -12078,6 +12085,12 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
         p.sec = sec;
         p.sym = sym;
         decl_initializer(&p, type, addr, DIF_FIRST | (is_auto_inferred ? DIF_HAVE_ELEM : 0));
+        /* Whole-object refinement check after initialization of a local. */
+        if (!sec && is_refined_type(type) && !nocode_wanted) {
+            vset(type, VT_LOCAL | VT_LVAL, addr);
+            refined_check_value(type);
+            vpop();
+        }
         /* patch flexible array member size back to -1, */
         /* for possible subsequent similar declarations */
         if (flexible_array)
@@ -12628,6 +12641,10 @@ static int decl(int l)
             memset(rd->meta_sym, 0, sizeof *rd->meta_sym);
             rd->meta_sym->v = rname;
             rd->meta_sym->type = rbase;
+            /* Struct initializers and this.field predicates walk ->next:
+               expose the base struct's field chain. */
+            if ((rbase.t & VT_BTYPE) == VT_STRUCT && rbase.ref)
+                rd->meta_sym->next = rbase.ref->next;
             rd->next = refined_defs;
             refined_defs = rd;
 

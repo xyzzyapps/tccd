@@ -1,7 +1,7 @@
 # DMM Language Specification
 
 **Version:** 1.0  
-**Tests:** `python scripts/run_ported_tests.py` (`000`–`104`)  
+**Tests:** `python scripts/run_ported_tests.py` (`000`–`106`)  
 **Kept alongside this spec:** [TUTORIAL.md](TUTORIAL.md), [dmm_grammar.ebnf](dmm_grammar.ebnf), [CodingStyle](CodingStyle)
 
 This is the language spec and feature audit. Dialect syntax is gated on `.dmm` / `.rfc`; `.c` stays C.
@@ -190,6 +190,8 @@ struct Range {
 
 `this` is the struct value. The invariant is checked after a field store into the object, on whole-object assignment, when passed as a parameter, on return, and on casts. Predicates may call functions; `refined` predicates are evaluated parenthesized.
 
+Refined values are checked as struct fields, array elements, slice elements, aggregate struct initializers, and through pointer stores, pointer parameters and heap arrays (`105`, `106`). Two limits: a field-store recheck is skipped when the predicate mentions `.` or `->` (whole-object init/assign/cast still checks), and `refined` whose base type is itself a pointer is not fully supported - the meta type shares the `ref` slot with the pointee; refine the pointee instead. Implicit conversion from an unrefined pointer to a refined pointer type warns; use an explicit `cast()`.
+
 ```rfc
 refined int Pos where (this > 0);
 refined Range ValidRange where (this.lo <= this.hi);
@@ -241,7 +243,7 @@ Slice lexer: `parse_num` must not swallow `..` (`0..3`). Anonymous slice structs
 
 ```
 python scripts/run_ported_tests.py
-# 102 passed (000–104; skip 059/064/066/067 examples)
+# 104 passed (000–106; skip 059/064/066/067 examples)
 ```
 
 | Tests | Area |
@@ -257,3 +259,4 @@ python scripts/run_ported_tests.py
 | `094`–`099` | `version`, `static if`, move warnings, refine failure/array, no-check switch |
 | `100`–`101` | struct invariants (pass/fail) |
 | `102`–`104` | function contracts (pass/fail in/out) |
+| `105`–`106` | refined types in structs, arrays, slices, pointers |

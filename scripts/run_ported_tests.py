@@ -140,6 +140,8 @@ core_tests = [
     "102_test_contracts",
     "103_test_contract_fail",
     "104_test_contract_in_fail",
+    "105_test_refine_containers",
+    "106_test_refine_struct_fail",
 ]
 
 

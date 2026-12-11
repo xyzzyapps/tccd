@@ -1,0 +1,11 @@
+/* aggregate initialization of a refined struct is checked as a whole */
+struct Point {
+    int x;
+    int y;
+};
+refined Point XY where (this.x <= this.y);
+
+int main() {
+    XY pair = {2, 1};
+    return 0;
+}
